@@ -137,3 +137,13 @@ npx eas-cli@latest build --platform ios                          # braucht Apple
 ```bash
 npx tsc --noEmit     # Typprüfung
 ```
+
+### Android-App (APK) selbst bauen
+Die APK auf der Webseite (`/downloads/essensplan.apk`) wurde ohne Expo-Konto lokal gebaut:
+```bash
+npx expo prebuild --platform android
+cd android && ./gradlew assembleRelease      # braucht Android-SDK (ANDROID_HOME) und JDK 17
+# Ergebnis: android/app/build/outputs/apk/release/app-release.apk
+```
+Danach nach `downloads/essensplan.apk` kopieren und `npm run build:web` + Netlify-Deploy ausführen.
+Hinweis: Die APK ist mit dem Standard-Schlüssel des Expo-Templates signiert. Für einen Store-Upload braucht es einen eigenen Schlüssel (EAS Build übernimmt das).
