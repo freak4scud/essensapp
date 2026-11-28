@@ -1,0 +1,192 @@
+import * as Clipboard from 'expo-clipboard';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Alert, ScrollView, View } from 'react-native';
+
+import { Button, CATEGORY_STYLE, Card, Chip, H2, Input, Muted, Row, Screen } from '@/components/ui';
+import { importRecipeFromUrl, ingredientsFromText, saveRecipe } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { errorText, supabase } from '@/lib/supabase';
+import type { Category, Recipe, RecipeDraft } from '@/lib/types';
+import { guessCategory } from '../../../supabase/functions/_shared/food';
+
+const EMPTY: RecipeDraft = {
+  title: '',
+  description: null,
+  image_url: null,
+  source_url: null,
+  source_name: null,
+  servings: 4,
+  total_minutes: null,
+  category: 'vegetarisch',
+  tags: [],
+  ingredients: [],
+  steps: [],
+  nutrition: null,
+};
+
+export default function NeuesRezept() {
+  const { id, url: initialUrl } = useLocalSearchParams<{ id?: string; url?: string }>();
+  const { family } = useSession();
+  const [url, setUrl] = useState(initialUrl ?? '');
+  const [draft, setDraft] = useState<RecipeDraft>(EMPTY);
+  const [ingText, setIngText] = useState('');
+  const [stepText, setStepText] = useState('');
+  const [tagText, setTagText] = useState('');
+  const [catTouched, setCatTouched] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  function apply(r: RecipeDraft) {
+    setDraft(r);
+    setIngText(r.ingredients.map((i) => i.raw).join('\n'));
+    setStepText(r.steps.join('\n\n'));
+    setTagText(r.tags.join(', '));
+    setCatTouched(true);
+  }
+
+  useEffect(() => {
+    if (!id) return;
+    supabase
+      .from('recipes')
+      .select('*')
+      .eq('id', id)
+      .single()
+      .then(({ data }) => data && apply(data as Recipe));
+  }, [id]);
+
+  useEffect(() => {
+    if (initialUrl) doImport(initialUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialUrl]);
+
+  async function paste() {
+    const text = await Clipboard.getStringAsync();
+    if (text) setUrl(text.trim());
+  }
+
+  async function doImport(u = url) {
+    if (!u.trim()) return;
+    setImporting(true);
+    try {
+      apply(await importRecipeFromUrl(u.trim()));
+    } catch (e) {
+      Alert.alert('Import nicht möglich', errorText(e) + '\n\nDu kannst das Rezept auch unten von Hand eintragen.');
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  async function save() {
+    if (!draft.title.trim()) return Alert.alert('Titel fehlt', 'Wie heißt das Gericht?');
+    const ingredients = ingredientsFromText(ingText);
+    const final: RecipeDraft = {
+      ...draft,
+      title: draft.title.trim(),
+      ingredients,
+      tags: tagText
+        .split(',')
+        .map((x) => x.trim().toLowerCase())
+        .filter(Boolean),
+      steps: stepText
+        .split(/\n\s*\n|\n(?=\d+[.)]\s)/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      category: catTouched
+        ? draft.category
+        : guessCategory(
+            draft.title,
+            ingredients.map((i) => i.raw),
+          ),
+    };
+    setSaving(true);
+    try {
+      const saved = await saveRecipe(family!.id, final, id);
+      router.dismiss();
+      if (!id) router.push(`/rezept/${saved.id}`);
+    } catch (e) {
+      Alert.alert('Speichern fehlgeschlagen', errorText(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Screen>
+      {!id && (
+        <Card>
+          <H2>Von einer Webseite</H2>
+          <Muted>Link von Chefkoch, EatSmarter, HelloFresh und vielen anderen Rezeptseiten.</Muted>
+          <Input
+            value={url}
+            onChangeText={setUrl}
+            autoCapitalize="none"
+            keyboardType="url"
+            placeholder="https://www.chefkoch.de/rezepte/…"
+          />
+          <Row>
+            <Button style={{ flex: 1 }} variant="secondary" title="Einfügen" onPress={paste} />
+            <Button style={{ flex: 2 }} title="Importieren" onPress={() => doImport()} loading={importing} />
+          </Row>
+        </Card>
+      )}
+
+      <H2>{id ? 'Rezept bearbeiten' : draft.title ? 'Prüfen und speichern' : 'Oder selbst eintragen'}</H2>
+      <Input
+        label="Titel"
+        value={draft.title}
+        onChangeText={(title) => setDraft({ ...draft, title })}
+        placeholder="z. B. Omas Kartoffelsuppe"
+      />
+      <Muted>Kategorie</Muted>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        {(Object.keys(CATEGORY_STYLE) as Category[]).map((c) => (
+          <Chip
+            key={c}
+            label={`${CATEGORY_STYLE[c].emoji} ${CATEGORY_STYLE[c].label}`}
+            active={catTouched && draft.category === c}
+            onPress={() => {
+              setCatTouched(true);
+              setDraft({ ...draft, category: c });
+            }}
+          />
+        ))}
+      </ScrollView>
+      {!catTouched && <Muted>Wenn du nichts wählst, erkennt die App die Kategorie aus den Zutaten.</Muted>}
+      <Row style={{ alignItems: 'flex-start' }}>
+        <View style={{ flex: 1 }}>
+          <Input
+            label="Portionen"
+            keyboardType="number-pad"
+            value={String(draft.servings)}
+            onChangeText={(t) => setDraft({ ...draft, servings: Math.max(1, parseInt(t) || 1) })}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Input
+            label="Zeit (Min.)"
+            keyboardType="number-pad"
+            value={draft.total_minutes ? String(draft.total_minutes) : ''}
+            onChangeText={(t) => setDraft({ ...draft, total_minutes: parseInt(t) || null })}
+          />
+        </View>
+      </Row>
+      <Input
+        label="Zutaten (eine pro Zeile)"
+        multiline
+        value={ingText}
+        onChangeText={setIngText}
+        placeholder={'500 g Kartoffeln\n1 Zwiebel\n1 l Gemüsebrühe'}
+      />
+      <Input
+        label="Zubereitung (Schritte mit Leerzeile trennen)"
+        multiline
+        value={stepText}
+        onChangeText={setStepText}
+        placeholder="Kartoffeln schälen und würfeln …"
+      />
+      <Input label="Stichworte (mit Komma)" value={tagText} onChangeText={setTagText} placeholder="schnell, kinder, sommer" />
+      <Button title={id ? 'Änderungen speichern' : 'Rezept speichern'} onPress={save} loading={saving} />
+    </Screen>
+  );
+}

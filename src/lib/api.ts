@@ -1,0 +1,194 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, Share } from 'react-native';
+
+import { formatAmount, guessAisle, mergeIngredients, parseIngredient } from '../../supabase/functions/_shared/food';
+import { SUPABASE_URL, supabase } from './supabase';
+import type { Recipe, RecipeDraft, ShoppingItem } from './types';
+
+/**
+ * Lädt Daten, wenn der Screen sichtbar wird, und erneut, sobald ein anderes
+ * Familienmitglied in einer der Tabellen etwas ändert (Supabase Realtime).
+ */
+export function useLiveQuery<T>(fetcher: () => Promise<T>, deps: unknown[], tables: string[] = []) {
+  const [data, setData] = useState<T | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const fetchRef = useRef(fetcher);
+  fetchRef.current = fetcher;
+
+  const reload = useCallback(async () => {
+    try {
+      setError(null);
+      setData(await fetchRef.current());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useFocusEffect(useCallback(() => void reload(), [reload, ...deps]));
+
+  useEffect(() => {
+    if (!tables.length) return;
+    const channel = supabase.channel('live-' + tables.join('-') + '-' + Math.random().toString(36).slice(2));
+    for (const t of tables) channel.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => reload());
+    channel.subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tables.join(',')]);
+
+  return { data, loading, error, reload, setData };
+}
+
+async function must<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
+  const { data, error } = await p;
+  if (error) throw error;
+  return data;
+}
+
+// ---------------------------------------------------------------- Rezepte
+
+export async function fetchRecipes(familyId: string) {
+  return (await must(supabase.from('recipes').select('*').eq('family_id', familyId).order('title'))) as Recipe[];
+}
+
+export async function importRecipeFromUrl(url: string): Promise<RecipeDraft> {
+  const { data, error } = await supabase.functions.invoke('import-recipe', { body: { url } });
+  if (error) {
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    throw new Error(body?.error ?? 'Import fehlgeschlagen. Ist die Seite erreichbar?');
+  }
+  return data.recipe as RecipeDraft;
+}
+
+export async function discoverRecipes(query?: string): Promise<{ query: string; recipes: RecipeDraft[] }> {
+  const { data, error } = await supabase.functions.invoke('import-recipe', { body: { discover: true, query, count: 8 } });
+  if (error) throw new Error('Keine Ideen gefunden. Bitte später nochmal versuchen.');
+  return data;
+}
+
+export async function saveRecipe(familyId: string, draft: RecipeDraft, id?: string) {
+  const row = { ...draft, family_id: familyId };
+  if (id) return (await must(supabase.from('recipes').update(row).eq('id', id).select().single())) as Recipe;
+  return (await must(supabase.from('recipes').insert(row).select().single())) as Recipe;
+}
+
+export async function rateRecipe(familyId: string, recipeId: string, stars: number) {
+  await must(supabase.from('ratings').upsert({ family_id: familyId, recipe_id: recipeId, stars, updated_at: new Date().toISOString() }));
+}
+
+/** Text aus einem Textfeld (eine Zutat pro Zeile) in Zutaten umwandeln. */
+export function ingredientsFromText(text: string) {
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map(parseIngredient);
+}
+
+// ---------------------------------------------------------------- Einkaufsliste
+
+/**
+ * Fügt die Zutaten mehrerer Rezepte der Einkaufsliste hinzu. Gleiche Zutaten werden
+ * zusammengefasst und mit vorhandenen, nicht abgehakten Einträgen verrechnet.
+ * `pantry` sind Dinge, die man immer im Haus hat (Salz, Pfeffer, Öl ...).
+ */
+export async function addRecipesToShopping(
+  familyId: string,
+  items: { recipe: Recipe; servings: number }[],
+  pantry: string[] = DEFAULT_PANTRY,
+) {
+  const merged = mergeIngredients(
+    items.flatMap(({ recipe, servings }) =>
+      recipe.ingredients.map((ingredient) => ({ ingredient, factor: servings / (recipe.servings || 1) })),
+    ),
+  ).filter((i) => !inPantry(i.name, pantry));
+
+  const existing = (await must(
+    supabase.from('shopping_items').select('*').eq('family_id', familyId).eq('checked', false),
+  )) as ShoppingItem[];
+
+  const inserts: Partial<ShoppingItem & { family_id: string }>[] = [];
+  for (const m of merged) {
+    const match = existing.find((e) => e.name.toLowerCase() === m.name.toLowerCase() && (e.unit ?? '') === (m.unit ?? ''));
+    if (match && match.amount != null && m.amount != null) {
+      await supabase
+        .from('shopping_items')
+        .update({ amount: match.amount + m.amount })
+        .eq('id', match.id);
+    } else if (!match) {
+      inserts.push({
+        family_id: familyId,
+        name: m.name,
+        amount: m.amount != null ? Math.round(m.amount * 100) / 100 : null,
+        unit: m.unit,
+        category: guessAisle(m.name),
+        recipe_id: items.length === 1 ? items[0].recipe.id : null,
+      });
+    }
+  }
+  if (inserts.length) await must(supabase.from('shopping_items').insert(inserts));
+  return merged.length;
+}
+
+export const DEFAULT_PANTRY = ['salz', 'pfeffer', 'salz und pfeffer', 'wasser', 'öl', 'zucker'];
+
+/** "Pfeffer, schwarz" ist im Vorrat, wenn "pfeffer" drin steht. */
+export function inPantry(name: string, pantry: string[]) {
+  const n = name.toLowerCase().split(/[,(]/)[0].trim();
+  return pantry.some((raw) => {
+    const p = raw.toLowerCase().trim();
+    return p && (n === p || n.startsWith(p + ' ') || n.endsWith(' ' + p));
+  });
+}
+
+export function itemLabel(i: { name: string; amount: number | null; unit: string | null }) {
+  const a = formatAmount(i.amount, i.unit);
+  return a ? `${a} ${i.name}` : i.name;
+}
+
+// ---------------------------------------------------------------- Bring!
+
+/**
+ * Bring! hat keine offizielle Schnittstelle zum Schreiben in Listen. Offiziell
+ * unterstützt wird aber der Rezept-Import: Bring! liest eine Webseite mit
+ * schema.org/Recipe-Daten und bietet die Zutaten zum Übernehmen an.
+ * Wir legen dafür einen Schnappschuss der Liste an (bring_exports), den die
+ * Edge Function `bring-export` öffentlich als Rezeptseite ausliefert, und
+ * öffnen dann den Import-Link von Bring!.
+ */
+export async function sendToBring(familyId: string, items: ShoppingItem[], title = 'Einkaufsliste Essensapp') {
+  if (!items.length) throw new Error('Die Liste ist leer.');
+  const row = (await must(
+    supabase
+      .from('bring_exports')
+      .insert({ family_id: familyId, title, items: items.map(itemLabel) })
+      .select('token')
+      .single(),
+  )) as { token: string };
+  const pageUrl = `${SUPABASE_URL}/functions/v1/bring-export/${row.token}`;
+
+  let link = `https://api.getbring.com/rest/bringrecipes/deeplink?url=${encodeURIComponent(pageUrl)}&source=web&baseQuantity=1&requestedQuantity=1`;
+  try {
+    const res = await fetch('https://api.getbring.com/rest/bringrecipes/deeplink', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: pageUrl, baseQuantity: '1', requestedQuantity: '1', source: 'app' }),
+    });
+    const json = await res.json();
+    if (json?.deeplink) link = json.deeplink;
+  } catch {
+    // Fallback: Web-Link, der ebenfalls in die App weiterleitet
+  }
+  await Linking.openURL(link);
+}
+
+/** Einfacher Weg ohne Bring!: Liste als Text teilen (WhatsApp, Notizen, ...). */
+export async function shareList(items: ShoppingItem[]) {
+  await Share.share({ message: 'Einkaufsliste:\n' + items.map((i) => '• ' + itemLabel(i)).join('\n') });
+}
