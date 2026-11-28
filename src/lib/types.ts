@@ -10,7 +10,15 @@ export type Profile = {
   allergies: string | null;
 };
 
-export type Family = { id: string; name: string; invite_code: string; pantry: string[] };
+export type Family = {
+  id: string;
+  name: string;
+  invite_code: string;
+  pantry: string[];
+  meals_enabled: string[];
+  staples: string[];
+  calendar_token: string;
+};
 
 export type Nutrition = { calories?: number; protein?: number; fat?: number; carbs?: number };
 
@@ -29,6 +37,8 @@ export type Recipe = {
   ingredients: Ingredient[];
   steps: string[];
   nutrition: Nutrition | null;
+  meal_types: string[];
+  price_per_serving: number | null;
   created_by: string | null;
   created_at: string;
 };
@@ -51,7 +61,7 @@ export type Wish = {
 export type PlanEntry = {
   id: string;
   day: string; // YYYY-MM-DD
-  meal: 'mittag' | 'abend';
+  meal: 'fruehstueck' | 'mittag' | 'abend';
   recipe_id: string | null;
   title: string;
   servings: number;

@@ -23,24 +23,24 @@ Quellen: [Fortune – Best meal planning apps](https://fortune.com/article/best-
 
 ## Eigene Ideen, die es so nirgends gibt (eingebaut)
 
-- **Familienbewertung statt Einzelbewertung**: Der Vorschlag meidet Gerichte, die *ein* Mitglied schlecht findet, auch wenn der Schnitt gut ist.
 - **Wünsche mit Abstimmung (👍)**: beliebte Wünsche landen eher im Plan und werden beim Einplanen automatisch erfüllt.
 - **Wer kocht heute?** pro Tag festlegen.
 - **Ausgewogenheits-Bilanz** der Woche (rotes Fleisch, Geflügel, Fisch, vegetarisch, gleiche Beilagen).
+- ~~Familienbewertung statt Einzelbewertung~~: auf Jonas' Wunsch wieder entfernt. Es zählt nur der Durchschnitt; mag eine Person ein Gericht nicht, kann es trotzdem gekocht werden.
 
-## Vorschläge für die nächsten Schritte
+## Umgesetzt in Runde 2 (28.11.2026)
 
-Nach Nutzen für eine Familie sortiert. Sag mir einfach, welche ich bauen soll.
+| Nr. | Idee | Wo in der App |
+|---|---|---|
+| 1 | Wochenvorlagen | Woche → 📋 Vorlagen: Woche speichern, Vorlage einsetzen |
+| 2 | Stammartikel | Einkauf: Schnell-Buttons; bearbeiten unter Familie → Stammartikel |
+| 3 | Frühstück / Mittag / Abend | Familie → Mahlzeiten im Wochenplan; Rezepte „Passt zu“; Vorschlag je Mahlzeit |
+| 4 | Kinder-Abstimmung | Woche → freier Termin → „Abstimmung starten“ |
+| 5 | Erinnerungen | Hinweise oben im Wochenplan, dazu Erinnerungen über das Kalender-Abo. Echte Push-Nachrichten brauchen die native App (APK) |
+| 8 | Kalender-Abo | Familie → Im Kalender anzeigen |
+| 9 | Nährwerte | Woche → Bilanz: ⌀ kcal und Eiweiß pro Portion, wo Rezepte Nährwerte haben |
+| 10 | Bring! direkt | Familie → Bring! direkt verbinden (experimentell) |
+| 11 | Offline-Einkaufsliste | Einkauf: zeigt die letzte Liste, Haken werden nachgeholt |
+| 12 | Budget | Rezept: Preis pro Portion (optional), Woche zeigt geschätzte Kosten |
 
-1. **Lieblingswoche wiederholen / Vorlagen**: eine gute Woche speichern und später mit einem Tipp wieder einplanen (Paprika, Plan to Eat, eMeals).
-2. **Stammartikel auf der Einkaufsliste**: Milch, Brot, Eier usw. mit einem Tipp hinzufügen, ohne Rezept (AnyList „recurring items“).
-3. **Frühstück/Mittag zusätzlich planen**: Die Datenbank kann es schon („mittag“), es fehlt nur die Anzeige. Sinnvoll z. B. für Wochenenden oder Brotdosen.
-4. **Kinder-Modus**: Kinder wählen per Bilder-Abstimmung zwischen 3 Vorschlägen für einen Tag.
-5. **Erinnerungen per Push**: „Heute kochst du: Linsen-Curry“ am Nachmittag, „Bitte bewerte das Essen von gestern“ am nächsten Tag, Sonntag „Plan für nächste Woche fehlt noch“.
-6. **KI-Vorschläge** (Samsung Food, Ollie): Ein Sprachmodell (z. B. Claude) erfindet neue Gerichte passend zu euren Bewertungen, dem Vorrat und der Saison, oder liest ein Foto vom Kühlschrank. Kostet einen API-Schlüssel (ein paar Cent pro Vorschlag).
-7. **Foto-Import**: Rezept aus Kochbuch oder Screenshot abfotografieren (Samsung Food). Braucht ebenfalls KI.
-8. **Kalender-Export**: Wochenplan als Kalender-Abo (iCal) für Google- oder Apple-Kalender.
-9. **Nährwert-Ziele**: Kalorien und Eiweiß pro Woche anzeigen, wo Rezepte Nährwerte haben (Eat This Much). Die Daten werden schon importiert.
-10. **Direkt-Sync mit Bring!** über die inoffizielle Schnittstelle (siehe README): vollautomatisch, aber mit Bring!-Passwort und ohne Garantie.
-11. **Offline-Modus** für die Einkaufsliste im Supermarkt mit schlechtem Empfang (Paprika).
-12. **Budget**: grobe Kosten pro Woche schätzen (eMeals, Eat This Much). Ohne verlässliche deutsche Preis-Schnittstelle eher ungenau.
+Bewusst weggelassen: 6 KI-Vorschläge und 7 Foto-Import („erstmal ohne KI“).

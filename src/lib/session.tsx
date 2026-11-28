@@ -34,7 +34,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const uid = s.user.id;
     const [{ data: p }, { data: m }] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
-      supabase.from('family_members').select('family_id, families(id, name, invite_code, pantry)').eq('user_id', uid).limit(1),
+      supabase
+        .from('family_members')
+        .select('family_id, families(id, name, invite_code, pantry, meals_enabled, staples, calendar_token)')
+        .eq('user_id', uid)
+        .limit(1),
     ]);
     setProfile(p as Profile | null);
     const fam = (m?.[0]?.families ?? null) as unknown as Family | null;

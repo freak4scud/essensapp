@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Alert, Share, Text, View } from 'react-native';
 
 import { PantryCard } from '@/components/pantry';
+import { BringCard, CalendarCard, MealsCard, StaplesCard } from '@/components/settings';
 import { Button, C, Card, H2, Muted, Row, Screen } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -58,6 +59,10 @@ export default function Familie() {
       ))}
       <Muted>Abneigungen und Allergien werden beim Wochenvorschlag berücksichtigt.</Muted>
 
+      <MealsCard />
+      <CalendarCard />
+      <BringCard />
+      <StaplesCard />
       <PantryCard />
 
       <Button variant="secondary" title="Abmelden" onPress={() => supabase.auth.signOut()} />

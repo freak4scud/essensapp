@@ -2,13 +2,25 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Switch, Text, View } from 'react-native';
 
-import { Button, C, CATEGORY_STYLE, Card, Empty, H2, Loading, Muted, RecipeThumb, Row, Screen } from '@/components/ui';
-import { fetchRecipes } from '@/lib/api';
+import { Button, C, CATEGORY_STYLE, Card, Chip, Empty, H2, Loading, Muted, RecipeThumb, Row, Screen } from '@/components/ui';
+import { loadPlannerInput } from '@/lib/api';
 import { addDays, formatDayMonth, fromISODate, startOfWeek, toISODate, WEEKDAYS, weekDays } from '@/lib/dates';
-import { allergyWords, BALANCE_RULES, parseWordList, suggestWeek, weekBalance, type PlannerInput, type Suggestion } from '@/lib/planner';
+import {
+  BALANCE_RULES,
+  MEAL_ORDER,
+  MEAL_SHORT,
+  suggestWeek,
+  weekBalance,
+  type Meal,
+  type PlannerInput,
+  type Slot,
+  type Suggestion,
+} from '@/lib/planner';
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
-import type { PlanEntry, Recipe, Wish } from '@/lib/types';
+import type { PlanEntry, Recipe } from '@/lib/types';
+
+const key = (s: Slot) => `${s.day}|${s.meal}`;
 
 export default function Vorschlag() {
   const params = useLocalSearchParams<{ week?: string }>();
@@ -18,77 +30,66 @@ export default function Vorschlag() {
   const days = useMemo(() => weekDays(monday), [monday]);
   const today = toISODate(new Date());
 
-  const [input, setInput] = useState<Omit<PlannerInput, 'days' | 'alreadyPlanned'> | null>(null);
+  const [input, setInput] = useState<Omit<PlannerInput, 'slots' | 'alreadyPlanned'> | null>(null);
   const [planned, setPlanned] = useState<PlanEntry[]>([]);
+  const [meals, setMeals] = useState<Meal[]>(() => MEAL_ORDER.filter((m) => (family!.meals_enabled ?? ['abend']).includes(m)));
   const [fillAll, setFillAll] = useState(false);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [saving, setSaving] = useState(false);
 
-  // Alles laden, was der Vorschlag braucht
   useEffect(() => {
     (async () => {
-      const since = toISODate(addDays(new Date(), -90));
-      const [recipes, ratings, wishes, votes, history, week] = await Promise.all([
-        fetchRecipes(familyId),
-        supabase.from('ratings').select('recipe_id, user_id, stars').eq('family_id', familyId),
-        supabase.from('wishes').select('*').eq('family_id', familyId).eq('fulfilled', false),
-        supabase.from('wish_votes').select('wish_id').eq('family_id', familyId),
-        supabase
-          .from('meal_plan_entries')
-          .select('recipe_id, day')
-          .eq('family_id', familyId)
-          .gte('day', since)
-          .not('recipe_id', 'is', null),
+      const [base, week] = await Promise.all([
+        loadPlannerInput(familyId, members, memberName),
         supabase.from('meal_plan_entries').select('*').eq('family_id', familyId).gte('day', days[0]).lte('day', days[6]),
       ]);
-      const r: PlannerInput['ratings'] = {};
-      for (const x of ratings.data ?? []) (r[x.recipe_id] ??= []).push(x);
-      const h: PlannerInput['history'] = {};
-      for (const x of history.data ?? []) (h[x.recipe_id!] ??= []).push(x.day);
-      setInput({
-        recipes,
-        ratings: r,
-        history: h,
-        wishes: ((wishes.data ?? []) as Wish[]).map((w) => ({
-          recipe_id: w.recipe_id,
-          title: w.title,
-          wisher: memberName(w.user_id),
-          votes: (votes.data ?? []).filter((v) => v.wish_id === w.id).length,
-        })),
-        dislikes: members.map((m) => ({ name: m.display_name, words: parseWordList(m.dislikes), allergies: allergyWords(m.allergies) })),
-      });
+      setInput(base);
       setPlanned((week.data ?? []) as PlanEntry[]);
     })().catch((e) => Alert.alert('Hoppla', errorText(e)));
   }, [familyId, days, members, memberName]);
 
   const recipesById = useMemo(() => new Map((input?.recipes ?? []).map((r) => [r.id, r])), [input]);
-  const targetDays = useMemo(
-    () => days.filter((d) => d >= today && (fillAll || !planned.some((p) => p.day === d && p.meal === 'abend'))),
-    [days, today, planned, fillAll],
+  const slots = useMemo(
+    () =>
+      days
+        .filter((d) => d >= today)
+        .flatMap((day) => meals.map((meal) => ({ day, meal })))
+        .filter((s) => fillAll || !planned.some((p) => p.day === s.day && p.meal === s.meal)),
+    [days, today, meals, planned, fillAll],
   );
   const keep = useMemo(
-    () => (fillAll ? [] : (planned.map((p) => (p.recipe_id ? recipesById.get(p.recipe_id) : undefined)).filter(Boolean) as Recipe[])),
+    () =>
+      fillAll
+        ? []
+        : (planned
+            .filter((p) => p.meal !== 'fruehstueck' && p.recipe_id)
+            .map((p) => recipesById.get(p.recipe_id!))
+            .filter(Boolean) as Recipe[]),
     [fillAll, planned, recipesById],
   );
 
   const generate = useCallback(() => {
     if (!input) return;
-    setSuggestions(suggestWeek({ ...input, days: targetDays, alreadyPlanned: keep }));
-  }, [input, targetDays, keep]);
+    setSuggestions(suggestWeek({ ...input, slots, alreadyPlanned: keep }));
+  }, [input, slots, keep]);
 
   useEffect(generate, [generate]);
 
-  function reroll(day: string) {
+  function reroll(slot: Suggestion) {
     if (!input) return;
-    const others = suggestions.filter((s) => s.day !== day && s.recipe).map((s) => s.recipe!) as Recipe[];
-    const current = suggestions.find((s) => s.day === day)?.recipe;
+    const others = suggestions.filter((s) => key(s) !== key(slot) && s.recipe && s.meal !== 'fruehstueck').map((s) => s.recipe!);
     const [next] = suggestWeek({
       ...input,
-      days: [day],
-      alreadyPlanned: [...keep, ...others],
-      exclude: current ? [current.id] : [],
+      slots: [{ day: slot.day, meal: slot.meal }],
+      alreadyPlanned: slot.meal === 'fruehstueck' ? [] : [...keep, ...others],
+      exclude: slot.recipe ? [slot.recipe.id] : [],
     });
-    setSuggestions(suggestions.map((s) => (s.day === day ? next : s)));
+    setSuggestions(suggestions.map((s) => (key(s) === key(slot) ? next : s)));
+  }
+
+  function toggleMeal(m: Meal) {
+    const next = meals.includes(m) ? meals.filter((x) => x !== m) : MEAL_ORDER.filter((x) => x === m || meals.includes(x));
+    if (next.length) setMeals(next);
   }
 
   async function accept() {
@@ -97,7 +98,7 @@ export default function Vorschlag() {
       .map((s) => ({
         family_id: familyId,
         day: s.day,
-        meal: 'abend',
+        meal: s.meal,
         recipe_id: s.recipe!.id,
         title: s.recipe!.title,
         servings: Math.max(members.length, 2),
@@ -106,8 +107,14 @@ export default function Vorschlag() {
     setSaving(true);
     const { error } = await supabase.from('meal_plan_entries').upsert(rows, { onConflict: 'family_id,day,meal' });
     if (!error) {
-      const ids = rows.map((r) => r.recipe_id);
-      await supabase.from('wishes').update({ fulfilled: true }).eq('family_id', familyId).in('recipe_id', ids);
+      await supabase
+        .from('wishes')
+        .update({ fulfilled: true })
+        .eq('family_id', familyId)
+        .in(
+          'recipe_id',
+          rows.map((r) => r.recipe_id),
+        );
     }
     setSaving(false);
     if (error) return Alert.alert('Hoppla', errorText(error));
@@ -126,60 +133,76 @@ export default function Vorschlag() {
       </Screen>
     );
 
-  const balance = weekBalance([...keep, ...(suggestions.map((s) => s.recipe).filter(Boolean) as Recipe[])]);
+  const balance = weekBalance([
+    ...keep,
+    ...(suggestions
+      .filter((s) => s.meal !== 'fruehstueck')
+      .map((s) => s.recipe)
+      .filter(Boolean) as Recipe[]),
+  ]);
 
   return (
     <Screen>
       <Muted>
-        Woche ab {formatDayMonth(days[0])} Berücksichtigt werden eure Bewertungen, offene Wünsche, was es zuletzt gab, Abneigungen und eine
-        ausgewogene Mischung (höchstens {BALANCE_RULES.maxRedMeat}× rotes Fleisch, mindestens {BALANCE_RULES.minFish}× Fisch und{' '}
-        {BALANCE_RULES.minVeggie}× vegetarisch).
+        Woche ab {formatDayMonth(days[0])} Berücksichtigt werden eure Durchschnittsbewertungen, offene Wünsche, was es zuletzt gab,
+        Abneigungen, Allergien und eine ausgewogene Mischung (pro 7 Hauptmahlzeiten höchstens {BALANCE_RULES.maxRedMeat}× rotes Fleisch,
+        mindestens {BALANCE_RULES.minFish}× Fisch und {BALANCE_RULES.minVeggie}× vegetarisch).
       </Muted>
+      <Row style={{ flexWrap: 'wrap' }}>
+        {MEAL_ORDER.map((m) => (
+          <Chip key={m} label={MEAL_SHORT[m]} active={meals.includes(m)} onPress={() => toggleMeal(m)} />
+        ))}
+      </Row>
       {planned.length > 0 && (
         <Row style={{ justifyContent: 'space-between' }}>
-          <Text style={{ color: C.text, flex: 1 }}>Schon geplante Tage auch neu vorschlagen</Text>
+          <Text style={{ color: C.text, flex: 1 }}>Schon geplante Mahlzeiten auch neu vorschlagen</Text>
           <Switch value={fillAll} onValueChange={setFillAll} trackColor={{ true: C.primary }} />
         </Row>
       )}
 
-      {targetDays.length === 0 ? (
-        <Empty emoji="✅" text="Alle Tage dieser Woche sind schon geplant." />
+      {slots.length === 0 ? (
+        <Empty emoji="✅" text="Alle Mahlzeiten dieser Woche sind schon geplant." />
       ) : (
-        suggestions.map((s) => {
-          const i = days.indexOf(s.day);
-          return (
-            <Card key={s.day}>
-              <Row style={{ alignItems: 'flex-start' }}>
-                <View style={{ width: 44 }}>
-                  <Text style={{ fontWeight: '700', color: C.text }}>{WEEKDAYS[i].slice(0, 2)}</Text>
-                  <Muted>{formatDayMonth(s.day)}</Muted>
-                </View>
-                {s.recipe ? (
-                  <>
-                    <RecipeThumb uri={s.recipe.image_url} emoji={CATEGORY_STYLE[s.recipe.category].emoji} size={52} />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ fontWeight: '600', color: C.text }} numberOfLines={2}>
-                        {s.recipe.title}
-                      </Text>
-                      <Muted>
-                        {CATEGORY_STYLE[s.recipe.category].emoji} {CATEGORY_STYLE[s.recipe.category].label}
-                        {s.reasons.length ? ' · ' + s.reasons.join(' · ') : ''}
-                      </Muted>
-                    </View>
-                  </>
-                ) : (
-                  <Muted style={{ flex: 1 }}>{s.reasons[0]}</Muted>
-                )}
-                <Button small variant="secondary" title="🎲" onPress={() => reroll(s.day)} />
-              </Row>
+        days
+          .filter((d) => suggestions.some((s) => s.day === d))
+          .map((day) => (
+            <Card key={day}>
+              <Text style={{ fontWeight: '700', color: C.text }}>
+                {WEEKDAYS[days.indexOf(day)]} <Text style={{ color: C.muted, fontWeight: '400' }}>{formatDayMonth(day)}</Text>
+              </Text>
+              {suggestions
+                .filter((s) => s.day === day)
+                .map((s) => (
+                  <Row key={key(s)} style={{ alignItems: 'flex-start' }}>
+                    {meals.length > 1 ? (
+                      <Text style={{ width: 78, color: C.muted, fontSize: 13, paddingTop: 4 }}>{MEAL_SHORT[s.meal]}</Text>
+                    ) : null}
+                    {s.recipe ? (
+                      <>
+                        <RecipeThumb uri={s.recipe.image_url} emoji={CATEGORY_STYLE[s.recipe.category].emoji} size={44} />
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text style={{ fontWeight: '600', color: C.text }} numberOfLines={2}>
+                            {s.recipe.title}
+                          </Text>
+                          <Muted style={{ fontSize: 13 }}>
+                            {CATEGORY_STYLE[s.recipe.category].emoji} {CATEGORY_STYLE[s.recipe.category].label}
+                            {s.reasons.length ? ' · ' + s.reasons.join(' · ') : ''}
+                          </Muted>
+                        </View>
+                      </>
+                    ) : (
+                      <Muted style={{ flex: 1 }}>{s.reasons[0]}</Muted>
+                    )}
+                    <Button small variant="secondary" title="🎲" onPress={() => reroll(s)} />
+                  </Row>
+                ))}
             </Card>
-          );
-        })
+          ))
       )}
 
       {suggestions.length > 0 && (
         <Card>
-          <H2>Bilanz</H2>
+          <H2>Bilanz (Mittag + Abend)</H2>
           <Muted>
             🥩 {balance.counts.redMeat} · 🍗 {balance.counts.meat - balance.counts.redMeat} · 🐟 {balance.counts.fish} · 🥕{' '}
             {balance.counts.veg}

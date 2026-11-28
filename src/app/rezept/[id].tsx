@@ -7,6 +7,7 @@ import { ActionSheet, type SheetOption } from '@/components/sheets';
 import { Button, C, Card, CategoryBadge, H2, Input, Loading, Muted, Row, Screen, Stars } from '@/components/ui';
 import { addRecipesToShopping, itemLabel, rateRecipe, useLiveQuery } from '@/lib/api';
 import { addDays, formatDayMonth, toISODate, WEEKDAYS } from '@/lib/dates';
+import { fitsMeal, MEAL_LABELS, MEAL_ORDER, MEAL_SHORT, type Meal } from '@/lib/planner';
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
 import type { Rating, Recipe } from '@/lib/types';
@@ -72,23 +73,31 @@ export default function RezeptDetail() {
     }
   }
 
+  async function planAt(d: string, meal: Meal) {
+    const { error } = await supabase
+      .from('meal_plan_entries')
+      .upsert(
+        { family_id: familyId, day: d, meal, recipe_id: recipe!.id, title: recipe!.title, servings: portions },
+        { onConflict: 'family_id,day,meal' },
+      );
+    if (error) return Alert.alert('Hoppla', errorText(error));
+    await supabase.from('wishes').update({ fulfilled: true }).eq('family_id', familyId).eq('recipe_id', recipe!.id);
+    Alert.alert('Eingeplant', `${recipe!.title} am ${formatDayMonth(d)} (${MEAL_LABELS[meal]}).`);
+  }
+
   function planIt() {
     const today = new Date();
+    const enabled = MEAL_ORDER.filter((m) => family!.meals_enabled.includes(m));
+    const fitting = enabled.filter((m) => fitsMeal(recipe!, m));
+    const meals = fitting.length ? fitting : enabled.length ? enabled : (['abend'] as Meal[]);
     const options: SheetOption[] = Array.from({ length: 10 }, (_, i) => {
       const d = toISODate(addDays(today, i));
       const wd = WEEKDAYS[(addDays(today, i).getDay() + 6) % 7];
       return {
         label: `${i === 0 ? 'Heute' : i === 1 ? 'Morgen' : wd}, ${formatDayMonth(d)}`,
-        onPress: async () => {
-          const { error } = await supabase
-            .from('meal_plan_entries')
-            .upsert(
-              { family_id: familyId, day: d, meal: 'abend', recipe_id: recipe!.id, title: recipe!.title, servings: portions },
-              { onConflict: 'family_id,day,meal' },
-            );
-          if (error) return Alert.alert('Hoppla', errorText(error));
-          await supabase.from('wishes').update({ fulfilled: true }).eq('family_id', familyId).eq('recipe_id', recipe!.id);
-          Alert.alert('Eingeplant', `${recipe!.title} am ${formatDayMonth(d)}.`);
+        onPress: () => {
+          if (meals.length === 1) return planAt(d, meals[0]);
+          setSheet({ title: 'Welche Mahlzeit?', options: meals.map((m) => ({ label: MEAL_SHORT[m], onPress: () => planAt(d, m) })) });
         },
       };
     });

@@ -8,6 +8,7 @@ import { importRecipeFromUrl, ingredientsFromText, saveRecipe } from '@/lib/api'
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
 import type { Category, Recipe, RecipeDraft } from '@/lib/types';
+import { MEAL_ORDER, MEAL_SHORT } from '@/lib/planner';
 import { guessCategory } from '../../../supabase/functions/_shared/food';
 
 const EMPTY: RecipeDraft = {
@@ -23,6 +24,8 @@ const EMPTY: RecipeDraft = {
   ingredients: [],
   steps: [],
   nutrition: null,
+  meal_types: ['mittag', 'abend'],
+  price_per_serving: null,
 };
 
 export default function NeuesRezept() {
@@ -34,11 +37,19 @@ export default function NeuesRezept() {
   const [stepText, setStepText] = useState('');
   const [tagText, setTagText] = useState('');
   const [catTouched, setCatTouched] = useState(false);
+  const [priceText, setPriceText] = useState('');
   const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
 
   function apply(r: RecipeDraft) {
-    setDraft(r);
+    // Frühstücksrezepte an Stichworten erkennen
+    const breakfast = [r.title, ...(r.tags ?? [])]
+      .join(' ')
+      .toLowerCase()
+      .match(/frühstück|brunch|porridge|müsli|overnight|pancake|pfannkuchen|smoothie/);
+    const meal_types = r.meal_types?.length ? r.meal_types : breakfast ? ['fruehstueck'] : ['mittag', 'abend'];
+    setDraft({ ...r, meal_types, price_per_serving: r.price_per_serving ?? null });
+    setPriceText(r.price_per_serving != null ? String(r.price_per_serving).replace('.', ',') : '');
     setIngText(r.ingredients.map((i) => i.raw).join('\n'));
     setStepText(r.steps.join('\n\n'));
     setTagText(r.tags.join(', '));
@@ -84,6 +95,7 @@ export default function NeuesRezept() {
       ...draft,
       title: draft.title.trim(),
       ingredients,
+      price_per_serving: priceText.trim() ? Math.max(0, parseFloat(priceText.replace(',', '.')) || 0) : null,
       tags: tagText
         .split(',')
         .map((x) => x.trim().toLowerCase())
@@ -153,6 +165,20 @@ export default function NeuesRezept() {
         ))}
       </ScrollView>
       {!catTouched && <Muted>Wenn du nichts wählst, erkennt die App die Kategorie aus den Zutaten.</Muted>}
+      <Muted>Passt zu</Muted>
+      <Row style={{ flexWrap: 'wrap' }}>
+        {MEAL_ORDER.map((m) => (
+          <Chip
+            key={m}
+            label={MEAL_SHORT[m]}
+            active={draft.meal_types.includes(m)}
+            onPress={() => {
+              const next = draft.meal_types.includes(m) ? draft.meal_types.filter((x) => x !== m) : [...draft.meal_types, m];
+              if (next.length) setDraft({ ...draft, meal_types: next });
+            }}
+          />
+        ))}
+      </Row>
       <Row style={{ alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
           <Input
@@ -184,6 +210,13 @@ export default function NeuesRezept() {
         value={stepText}
         onChangeText={setStepText}
         placeholder="Kartoffeln schälen und würfeln …"
+      />
+      <Input
+        label="Kosten pro Portion in € (optional, für die Wochenkosten)"
+        keyboardType="decimal-pad"
+        value={priceText}
+        onChangeText={setPriceText}
+        placeholder="z. B. 2,50"
       />
       <Input label="Stichworte (mit Komma)" value={tagText} onChangeText={setTagText} placeholder="schnell, kinder, sommer" />
       <Button title={id ? 'Änderungen speichern' : 'Rezept speichern'} onPress={save} loading={saving} />

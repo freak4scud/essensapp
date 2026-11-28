@@ -80,7 +80,8 @@ export default function Entdecken() {
   return (
     <Screen>
       <Muted>
-        Ideen von Chefkoch und EatSmarter (weitere Seiten lassen sich ergänzen). Speichere, was euch gefällt, oder setze es direkt auf die Wunschliste.
+        Ideen von Chefkoch und EatSmarter (weitere Seiten lassen sich ergänzen). Speichere, was euch gefällt, oder setze es direkt auf die
+        Wunschliste.
       </Muted>
       <Input
         value={q}

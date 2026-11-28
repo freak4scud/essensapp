@@ -40,6 +40,7 @@ function RootStack() {
         <Stack.Screen name="entdecken" options={{ title: 'Inspiration' }} />
         <Stack.Screen name="vorschlag" options={{ title: 'Wochenvorschlag' }} />
         <Stack.Screen name="profil" options={{ title: 'Mein Profil' }} />
+        <Stack.Screen name="abstimmung/[id]" options={{ title: 'Abstimmung' }} />
       </Stack.Protected>
     </Stack>
   );

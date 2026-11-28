@@ -1,56 +1,72 @@
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 
-import { Button, C, Card, Empty, H2, Input, Loading, Muted, Row, Screen } from '@/components/ui';
-import { itemLabel, sendToBring, shareList, useLiveQuery } from '@/lib/api';
+import { Button, C, Card, Chip, Empty, H2, Input, Loading, Muted, Row, Screen } from '@/components/ui';
+import { bringSync, itemLabel, sendToBring, shareList, useLiveQuery } from '@/lib/api';
+import { setChecked, loadShopping } from '@/lib/offline';
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
 import type { ShoppingItem } from '@/lib/types';
 import { AISLE_ORDER, guessAisle, parseIngredient } from '../../../supabase/functions/_shared/food';
+
+type BringStatus = { linked: boolean; listName: string | null; hasList: boolean };
 
 export default function Einkauf() {
   const { family } = useSession();
   const familyId = family!.id;
   const [text, setText] = useState('');
   const [bringBusy, setBringBusy] = useState(false);
+  const [bringStatus, setBringStatus] = useState<BringStatus | null>(null);
 
-  const { data, loading, reload, setData } = useLiveQuery(
-    async () => {
-      const { data } = await supabase.from('shopping_items').select('*').eq('family_id', familyId).order('created_at');
-      return (data ?? []) as ShoppingItem[];
-    },
-    [familyId],
-    ['shopping_items'],
+  const { data, loading, reload, setData } = useLiveQuery(() => loadShopping(familyId), [familyId], ['shopping_items']);
+  const items = useMemo(() => data?.items ?? [], [data]);
+  const offline = !!data?.offline;
+
+  useFocusEffect(
+    useCallback(() => {
+      bringSync<BringStatus>(familyId, 'status')
+        .then(setBringStatus)
+        .catch(() => setBringStatus(null));
+    }, [familyId]),
   );
 
-  const open = useMemo(() => (data ?? []).filter((i) => !i.checked), [data]);
-  const checked = useMemo(() => (data ?? []).filter((i) => i.checked), [data]);
+  const open = useMemo(() => items.filter((i) => !i.checked), [items]);
+  const checked = useMemo(() => items.filter((i) => i.checked), [items]);
   const groups = useMemo(() => {
     const g = new Map<string, ShoppingItem[]>();
     for (const i of open) g.set(i.category, [...(g.get(i.category) ?? []), i]);
     return [...g.entries()].sort((a, b) => AISLE_ORDER.indexOf(a[0]) - AISLE_ORDER.indexOf(b[0]));
   }, [open]);
+  const staples = (family!.staples ?? []).filter((s) => !open.some((i) => i.name.toLowerCase() === s.toLowerCase()));
 
-  async function add() {
-    const lines = text
-      .split(/\n|,(?!\d)/)
-      .map((l) => l.trim())
-      .filter(Boolean);
+  async function insertLines(lines: string[]) {
     if (!lines.length) return;
     const rows = lines.map((l) => {
       const p = parseIngredient(l);
       return { family_id: familyId, name: p.name, amount: p.amount, unit: p.unit, category: guessAisle(p.name) };
     });
     const { error } = await supabase.from('shopping_items').insert(rows);
-    if (error) return Alert.alert('Hoppla', errorText(error));
-    setText('');
+    if (error)
+      return Alert.alert('Hoppla', offline ? 'Ohne Verbindung kann nichts hinzugefügt werden. Abhaken geht aber.' : errorText(error));
     reload();
   }
 
+  async function add() {
+    await insertLines(
+      text
+        .split(/\n|,(?!\d)/)
+        .map((l) => l.trim())
+        .filter(Boolean),
+    );
+    setText('');
+  }
+
   async function toggle(item: ShoppingItem) {
-    // sofort anzeigen, dann speichern
-    setData((d) => (d ?? []).map((i) => (i.id === item.id ? { ...i, checked: !i.checked } : i)));
-    await supabase.from('shopping_items').update({ checked: !item.checked }).eq('id', item.id);
+    const next = items.map((i) => (i.id === item.id ? { ...i, checked: !i.checked } : i));
+    setData((d) => ({ items: next, offline: d?.offline ?? false }));
+    const ok = await setChecked(familyId, next, item.id, !item.checked);
+    if (!ok) setData({ items: next, offline: true });
   }
 
   async function clearChecked() {
@@ -72,7 +88,7 @@ export default function Einkauf() {
     ]);
   }
 
-  async function bring() {
+  async function bringDeeplink() {
     setBringBusy(true);
     try {
       await sendToBring(familyId, open);
@@ -83,8 +99,56 @@ export default function Einkauf() {
     }
   }
 
+  async function bringDirect() {
+    setBringBusy(true);
+    try {
+      const r = await bringSync<{ ok: number; total: number; listName: string | null }>(familyId, 'push', {
+        items: open.map((i) => {
+          const spec = itemLabel(i).replace(i.name, '').trim();
+          return { name: i.name, spec };
+        }),
+      });
+      const done = () =>
+        Alert.alert(
+          'Erledigt',
+          `${r.ok} von ${r.total} Einträgen sind in deiner Bring!-Liste „${r.listName ?? ''}“. Sollen sie hier als erledigt markiert werden?`,
+          [
+            { text: 'Nein', style: 'cancel' },
+            {
+              text: 'Ja',
+              onPress: async () => {
+                await supabase
+                  .from('shopping_items')
+                  .update({ checked: true })
+                  .in(
+                    'id',
+                    open.map((i) => i.id),
+                  );
+                reload();
+              },
+            },
+          ],
+        );
+      done();
+    } catch (e) {
+      Alert.alert('Bring! hat nicht geklappt', errorText(e) + '\n\nDu kannst stattdessen „Über Bring!-Link“ nutzen.');
+    } finally {
+      setBringBusy(false);
+    }
+  }
+
+  const direct = bringStatus?.linked && bringStatus.hasList;
+
   return (
     <Screen>
+      {offline && (
+        <Card style={{ backgroundColor: '#FFF4E5', borderColor: '#F5C27A' }}>
+          <Text style={{ color: C.text }}>
+            📴 Keine Verbindung. Du siehst die zuletzt geladene Liste. Abhaken wird gemerkt und später übertragen.
+          </Text>
+        </Card>
+      )}
+
       <Card>
         <Input
           value={text}
@@ -94,13 +158,34 @@ export default function Einkauf() {
           returnKeyType="done"
         />
         <Button title="Hinzufügen" onPress={add} />
+        {staples.length > 0 && (
+          <>
+            <Muted style={{ fontSize: 13 }}>Immer wieder gebraucht (tippen zum Hinzufügen):</Muted>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {staples.map((s) => (
+                <Chip key={s} label={`+ ${s}`} onPress={() => insertLines([s])} />
+              ))}
+            </View>
+          </>
+        )}
       </Card>
 
       {open.length > 0 && (
-        <Row>
-          <Button style={{ flex: 1 }} title="An Bring! senden" onPress={bring} loading={bringBusy} />
-          <Button style={{ flex: 1 }} variant="secondary" title="Teilen" onPress={() => shareList(open)} />
-        </Row>
+        <View style={{ gap: 8 }}>
+          {direct ? (
+            <Button title={`🛒 Direkt in Bring! („${bringStatus!.listName ?? 'Liste'}“)`} onPress={bringDirect} loading={bringBusy} />
+          ) : null}
+          <Row>
+            <Button
+              style={{ flex: 1 }}
+              variant={direct ? 'secondary' : 'primary'}
+              title={direct ? 'Über Bring!-Link' : 'An Bring! senden'}
+              onPress={bringDeeplink}
+              loading={!direct && bringBusy}
+            />
+            <Button style={{ flex: 1 }} variant="secondary" title="Teilen" onPress={() => shareList(open)} />
+          </Row>
+        </View>
       )}
 
       {loading && !data ? (
@@ -109,11 +194,11 @@ export default function Einkauf() {
         <Empty emoji="🛒" text="Die Einkaufsliste ist leer. Im Wochenplan oder bei einem Rezept auf „Einkaufen“ tippen." />
       ) : (
         <>
-          {groups.map(([cat, items]) => (
+          {groups.map(([cat, list]) => (
             <View key={cat} style={{ gap: 4 }}>
               <H2>{cat}</H2>
               <Card style={{ gap: 0, paddingVertical: 4 }}>
-                {items.map((i, idx) => (
+                {list.map((i, idx) => (
                   <Pressable
                     key={i.id}
                     onPress={() => toggle(i)}
@@ -157,8 +242,13 @@ export default function Einkauf() {
           )}
           <Button variant="ghost" title="Ganze Liste leeren" onPress={clearAll} />
           <Muted>
-            „An Bring!“ öffnet die Bring!-App mit allen offenen Einträgen. Dort wählst du die Liste und tippst auf „Hinzufügen“.
+            {direct
+              ? '„Direkt in Bring!“ schreibt alle offenen Einträge in eure verbundene Bring!-Liste.'
+              : '„An Bring!“ öffnet die Bring!-App mit allen offenen Einträgen. Dort wählst du die Liste und tippst auf „Hinzufügen“. Unter Familie kannst du Bring! auch direkt verbinden.'}
           </Muted>
+          {!bringStatus?.linked && (
+            <Button variant="ghost" small title="Bring! direkt verbinden ›" onPress={() => router.navigate('/familie')} />
+          )}
         </>
       )}
     </Screen>

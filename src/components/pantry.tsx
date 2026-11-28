@@ -33,7 +33,10 @@ export function PantryCard() {
           small
           title="+"
           onPress={() => {
-            const add = text.split(',').map((t) => t.trim().toLowerCase()).filter((t) => t && !pantry.includes(t));
+            const add = text
+              .split(',')
+              .map((t) => t.trim().toLowerCase())
+              .filter((t) => t && !pantry.includes(t));
             if (add.length) save([...pantry, ...add]);
             setText('');
           }}

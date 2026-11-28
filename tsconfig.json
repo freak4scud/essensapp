@@ -20,6 +20,8 @@
   "exclude": [
     "supabase/functions/import-recipe",
     "supabase/functions/bring-export",
+    "supabase/functions/kalender",
+    "supabase/functions/bring-sync",
     "node_modules"
   ]
 }

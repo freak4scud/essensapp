@@ -4,7 +4,8 @@ import { Linking, Share } from 'react-native';
 
 import { formatAmount, guessAisle, mergeIngredients, parseIngredient } from '../../supabase/functions/_shared/food';
 import { SUPABASE_URL, supabase } from './supabase';
-import type { Recipe, RecipeDraft, ShoppingItem } from './types';
+import { allergyWords, parseWordList, type PlannerInput } from './planner';
+import type { Profile, Recipe, RecipeDraft, ShoppingItem, Wish } from './types';
 
 /**
  * Lädt Daten, wenn der Screen sichtbar wird, und erneut, sobald ein anderes
@@ -191,4 +192,57 @@ export async function sendToBring(familyId: string, items: ShoppingItem[], title
 /** Einfacher Weg ohne Bring!: Liste als Text teilen (WhatsApp, Notizen, ...). */
 export async function shareList(items: ShoppingItem[]) {
   await Share.share({ message: 'Einkaufsliste:\n' + items.map((i) => '• ' + itemLabel(i)).join('\n') });
+}
+
+// ---------------------------------------------------------------- Wochenvorschlag
+
+/** Lädt alles, was der Vorschlag braucht (ohne slots/alreadyPlanned). */
+export async function loadPlannerInput(
+  familyId: string,
+  members: Profile[],
+  memberName: (id: string | null | undefined) => string,
+): Promise<Omit<PlannerInput, 'slots' | 'alreadyPlanned'>> {
+  const since = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+  const [recipes, ratings, wishes, votes, history] = await Promise.all([
+    fetchRecipes(familyId),
+    supabase.from('ratings').select('recipe_id, user_id, stars').eq('family_id', familyId),
+    supabase.from('wishes').select('*').eq('family_id', familyId).eq('fulfilled', false),
+    supabase.from('wish_votes').select('wish_id').eq('family_id', familyId),
+    supabase.from('meal_plan_entries').select('recipe_id, day').eq('family_id', familyId).gte('day', since).not('recipe_id', 'is', null),
+  ]);
+  const r: PlannerInput['ratings'] = {};
+  for (const x of ratings.data ?? []) (r[x.recipe_id] ??= []).push(x);
+  const h: PlannerInput['history'] = {};
+  for (const x of history.data ?? []) (h[x.recipe_id!] ??= []).push(x.day);
+  return {
+    recipes,
+    ratings: r,
+    history: h,
+    wishes: ((wishes.data ?? []) as Wish[]).map((w) => ({
+      recipe_id: w.recipe_id,
+      title: w.title,
+      wisher: memberName(w.user_id),
+      votes: (votes.data ?? []).filter((v) => v.wish_id === w.id).length,
+    })),
+    dislikes: members.map((m) => ({ name: m.display_name, words: parseWordList(m.dislikes), allergies: allergyWords(m.allergies) })),
+  };
+}
+
+// ---------------------------------------------------------------- Bring! direkt (experimentell)
+
+export async function bringSync<T = Record<string, unknown>>(
+  familyId: string,
+  action: string,
+  extra: Record<string, unknown> = {},
+): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('bring-sync', { body: { action, familyId, ...extra } });
+  if (error) {
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    throw new Error(body?.error ?? 'Bring! ist gerade nicht erreichbar.');
+  }
+  return data as T;
+}
+
+export function calendarUrl(token: string) {
+  return `${SUPABASE_URL}/functions/v1/kalender/${token}.ics`;
 }
