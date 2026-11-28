@@ -2,12 +2,30 @@ import type { Category, Ingredient } from '../../supabase/functions/_shared/food
 
 export type { Category, Ingredient };
 
+export type BalanceRules = {
+  maxRedMeat: number;
+  maxMeatTotal: number;
+  minFish: number;
+  maxFish: number;
+  minVeggie: number;
+  maxSameCarb: number;
+  maxWeekdayMinutes: number;
+  /** Schwerpunkt bei der Auswahl */
+  focus: 'keiner' | 'lowcarb' | 'kalorienarm' | 'eiweiss' | 'mediterran';
+  /** nur diese Kategorien (z. B. vegan) */
+  onlyCategories?: Category[];
+};
+
+export type BalanceSetting = { profile: string; rules: BalanceRules; excludeAllergens: string[] };
+
 export type Profile = {
   id: string;
   display_name: string;
   avatar_emoji: string;
   dislikes: string | null;
   allergies: string | null;
+  /** Hauptallergene (Schlüssel aus ALLERGENS) */
+  allergens?: string[];
 };
 
 export type Family = {
@@ -18,6 +36,7 @@ export type Family = {
   meals_enabled: string[];
   staples: string[];
   calendar_token: string;
+  balance?: BalanceSetting | null;
 };
 
 export type Nutrition = { calories?: number; protein?: number; fat?: number; carbs?: number };
@@ -39,6 +58,8 @@ export type Recipe = {
   nutrition: Nutrition | null;
   meal_types: string[];
   price_per_serving: number | null;
+  /** Hauptallergene; null = automatisch aus den Zutaten erkannt */
+  allergens?: string[] | null;
   created_by: string | null;
   created_at: string;
 };

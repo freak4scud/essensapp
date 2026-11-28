@@ -43,4 +43,14 @@ Quellen: [Fortune – Best meal planning apps](https://fortune.com/article/best-
 | 11 | Offline-Einkaufsliste | Einkauf: zeigt die letzte Liste, Haken werden nachgeholt |
 | 12 | Budget | Rezept: Preis pro Portion (optional), Woche zeigt geschätzte Kosten |
 
+## Themenspeicher umgesetzt (28.11.2026, Version 1.1.0)
+
+| Wunsch | Wo in der App |
+|---|---|
+| Button „Gericht anpassen“, neue Gerichte anlegen | Rezept → ✏️ Gericht anpassen; Rezepte → + Neues Gericht |
+| 5-Sterne-Ranking aller Benutzer, lernend im Zufall | Sterne je Person; Vorschlag nutzt gewichteten Durchschnitt, Kategorie-Vorlieben und Übernehmen/Würfeln |
+| Einstellbare Ausgewogenheit mit Vorlagen und individuell | Familie → ⚖️ Ausgewogenheit |
+| Allergien wie Gluten auswählen, Gerichte nach Allergenen sortieren | Profil → Allergene; Rezepte → 🚫 Ohne …, 👪 Passt für alle, 🛡 Allergenarm |
+| „Powered by Netlify“ ausblenden | Das ist die Netlify-Leiste, die nur angemeldete Team-Mitglieder sehen. Abschalten: Netlify → Projekt → Project configuration → General → Netlify toolbar (bzw. „Collaboration“) → Disable |
+
 Bewusst weggelassen: 6 KI-Vorschläge und 7 Foto-Import („erstmal ohne KI“).

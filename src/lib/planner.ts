@@ -2,7 +2,8 @@
 // ausgewogen ist (wenig rotes Fleisch, mindestens einmal Fisch, viel Gemüse,
 // Abwechslung bei Beilagen) und die Familie zufrieden ist (Bewertungen, Wünsche,
 // Abneigungen, nicht zu oft dasselbe).
-import type { Category, Recipe } from './types';
+import { allergensOf, type AllergenKey } from './allergens';
+import type { BalanceRules, BalanceSetting, Category, Recipe } from './types';
 
 export type Meal = 'fruehstueck' | 'mittag' | 'abend';
 export const MEAL_LABELS: Record<Meal, string> = { fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
@@ -20,7 +21,11 @@ export type PlannerInput = {
   /** Tage, an denen ein Rezept gegessen wurde: recipe_id -> ISO-Daten */
   history: Record<string, string[]>;
   /** Abneigungen und Allergien der Familienmitglieder */
-  dislikes: { name: string; words: string[]; allergies?: string[] }[];
+  dislikes: { name: string; words: string[]; allergies?: string[]; allergens?: AllergenKey[] }[];
+  /** Einstellung der Familie: Profil, Regeln, für alle ausgeschlossene Allergene */
+  balance?: BalanceSetting | null;
+  /** Gelernt: wie oft ein Vorschlag übernommen bzw. weggewürfelt wurde */
+  feedback?: Record<string, { accepted: number; rerolled: number }>;
   /** Mahlzeiten, die gefüllt werden sollen */
   slots: Slot[];
   /** schon geplante Hauptmahlzeiten dieser Woche (zählen zur Balance) */
@@ -32,25 +37,146 @@ export type PlannerInput = {
 
 export type Suggestion = Slot & { recipe: Recipe | null; reasons: string[] };
 
-/** Regeln für 7 Hauptmahlzeiten. Bei mehr Hauptmahlzeiten (Mittag + Abend) werden sie hochgerechnet. */
-export const BALANCE_RULES = {
+/** Regeln für 7 Hauptmahlzeiten (Standard „Ausgewogen“). Bei mehr Hauptmahlzeiten werden sie hochgerechnet. */
+export const BALANCE_RULES: BalanceRules = {
   maxRedMeat: 2, // Fleisch (Rind, Schwein, Lamm) pro Woche, DGE empfiehlt max. 300–600 g
   maxMeatTotal: 3, // Fleisch + Geflügel
   minFish: 1, // 1–2 Fischmahlzeiten pro Woche
+  maxFish: 2,
   minVeggie: 3, // vegetarisch oder vegan
   maxSameCarb: 2, // z. B. höchstens 2× Nudeln
   maxWeekdayMinutes: 45, // Mo–Fr lieber schnell
+  focus: 'keiner',
 };
 
-function scaledRules(mainSlots: number) {
+/** Vorgefertigte Profile. Werte gelten pro 7 Hauptmahlzeiten. */
+export const BALANCE_PRESETS: {
+  id: string;
+  label: string;
+  emoji: string;
+  text: string;
+  rules: BalanceRules;
+  excludeAllergens?: AllergenKey[];
+}[] = [
+  {
+    id: 'ausgewogen',
+    label: 'Ausgewogen',
+    emoji: '⚖️',
+    text: 'Nach DGE: wenig rotes Fleisch, 1–2× Fisch, viel Gemüse.',
+    rules: BALANCE_RULES,
+  },
+  {
+    id: 'flexitarisch',
+    label: 'Flexitarisch',
+    emoji: '🥦',
+    text: 'Meist vegetarisch, 1–2× Fleisch oder Geflügel, 1× Fisch.',
+    rules: { ...BALANCE_RULES, maxRedMeat: 1, maxMeatTotal: 2, minVeggie: 4 },
+  },
+  {
+    id: 'mediterran',
+    label: 'Mediterran',
+    emoji: '🫒',
+    text: 'Viel Gemüse und Fisch, selten rotes Fleisch, Olivenöl statt Butter.',
+    rules: { ...BALANCE_RULES, maxRedMeat: 1, maxMeatTotal: 2, minFish: 2, maxFish: 3, minVeggie: 3, focus: 'mediterran' },
+  },
+  {
+    id: 'pescetarisch',
+    label: 'Pescetarisch',
+    emoji: '🐟',
+    text: 'Kein Fleisch, dafür 2–3× Fisch.',
+    rules: { ...BALANCE_RULES, maxRedMeat: 0, maxMeatTotal: 0, minFish: 2, maxFish: 3, minVeggie: 4 },
+  },
+  {
+    id: 'vegetarisch',
+    label: 'Vegetarisch',
+    emoji: '🥕',
+    text: 'Kein Fleisch und kein Fisch.',
+    rules: {
+      ...BALANCE_RULES,
+      maxRedMeat: 0,
+      maxMeatTotal: 0,
+      minFish: 0,
+      maxFish: 0,
+      minVeggie: 7,
+      onlyCategories: ['vegetarisch', 'vegan'],
+    },
+  },
+  {
+    id: 'vegan',
+    label: 'Vegan',
+    emoji: '🌱',
+    text: 'Nur vegane Gerichte.',
+    rules: { ...BALANCE_RULES, maxRedMeat: 0, maxMeatTotal: 0, minFish: 0, maxFish: 0, minVeggie: 7, onlyCategories: ['vegan'] },
+  },
+  {
+    id: 'kalorienarm',
+    label: 'Diät (kalorienarm)',
+    emoji: '🏃',
+    text: 'Leichte Gerichte, möglichst unter 600 kcal pro Portion.',
+    rules: { ...BALANCE_RULES, maxRedMeat: 1, maxMeatTotal: 3, minVeggie: 3, focus: 'kalorienarm' },
+  },
+  {
+    id: 'lowcarb',
+    label: 'Low Carb',
+    emoji: '🥩',
+    text: 'Wenig Nudeln, Reis, Kartoffeln und Brot.',
+    rules: { ...BALANCE_RULES, maxRedMeat: 2, maxMeatTotal: 4, minVeggie: 2, maxSameCarb: 1, focus: 'lowcarb' },
+  },
+  {
+    id: 'eiweiss',
+    label: 'Eiweißreich',
+    emoji: '💪',
+    text: 'Für Sport: Gerichte mit viel Eiweiß bevorzugt.',
+    rules: { ...BALANCE_RULES, maxRedMeat: 2, maxMeatTotal: 4, minFish: 1, minVeggie: 2, focus: 'eiweiss' },
+  },
+  {
+    id: 'glutenfrei',
+    label: 'Glutenfrei',
+    emoji: '🌾',
+    text: 'Ausgewogen, ohne Gluten (z. B. bei Zöliakie).',
+    rules: BALANCE_RULES,
+    excludeAllergens: ['gluten'],
+  },
+  {
+    id: 'laktosefrei',
+    label: 'Laktosefrei',
+    emoji: '🥛',
+    text: 'Ausgewogen, ohne Milchprodukte.',
+    rules: BALANCE_RULES,
+    excludeAllergens: ['milch'],
+  },
+];
+
+export const FOCUS_LABELS: Record<BalanceRules['focus'], string> = {
+  keiner: 'Kein Schwerpunkt',
+  lowcarb: 'Wenig Kohlenhydrate',
+  kalorienarm: 'Kalorienarm',
+  eiweiss: 'Eiweißreich',
+  mediterran: 'Mediterran',
+};
+
+export const DEFAULT_BALANCE: BalanceSetting = { profile: 'ausgewogen', rules: BALANCE_RULES, excludeAllergens: [] };
+
+/** Einstellung der Familie mit Standardwerten auffüllen. */
+export function balanceOf(b: BalanceSetting | null | undefined): BalanceSetting {
+  if (!b) return DEFAULT_BALANCE;
+  return {
+    profile: b.profile ?? 'individuell',
+    rules: { ...BALANCE_RULES, ...(b.rules ?? {}) },
+    excludeAllergens: b.excludeAllergens ?? [],
+  };
+}
+
+function scaledRules(mainSlots: number, base: BalanceRules = BALANCE_RULES) {
   const f = Math.max(1, mainSlots / 7);
   return {
-    maxRedMeat: Math.round(BALANCE_RULES.maxRedMeat * f),
-    maxMeatTotal: Math.round(BALANCE_RULES.maxMeatTotal * f),
-    minFish: Math.round(BALANCE_RULES.minFish * f),
-    minVeggie: Math.round(BALANCE_RULES.minVeggie * f),
-    maxSameCarb: Math.round(BALANCE_RULES.maxSameCarb * f),
-    maxWeekdayMinutes: BALANCE_RULES.maxWeekdayMinutes,
+    ...base,
+    maxRedMeat: Math.round(base.maxRedMeat * f),
+    maxMeatTotal: Math.round(base.maxMeatTotal * f),
+    minFish: Math.round(base.minFish * f),
+    maxFish: Math.round(base.maxFish * f),
+    minVeggie: Math.min(Math.round(base.minVeggie * f), mainSlots),
+    maxSameCarb: Math.max(1, Math.round(base.maxSameCarb * f)),
   };
 }
 
@@ -105,6 +231,37 @@ function add(c: Counts, r: Recipe) {
 
 type Rules = ReturnType<typeof scaledRules>;
 
+const learnCache = new WeakMap<PlannerInput['ratings'], { overall: number; byCategory: Partial<Record<Category, number>> }>();
+
+/** Lernt aus allen Bewertungen: Gesamtschnitt und Schnitt je Kategorie. */
+function learned(input: PlannerInput) {
+  const hit = learnCache.get(input.ratings);
+  if (hit) return hit;
+  const byId = new Map(input.recipes.map((r) => [r.id, r]));
+  let sum = 0,
+    n = 0;
+  const cat: Partial<Record<Category, { s: number; n: number }>> = {};
+  for (const [id, list] of Object.entries(input.ratings)) {
+    const r = byId.get(id);
+    for (const x of list) {
+      sum += x.stars;
+      n++;
+      if (r) {
+        const c = (cat[r.category] ??= { s: 0, n: 0 });
+        c.s += x.stars;
+        c.n++;
+      }
+    }
+  }
+  const overall = n ? sum / n : 3.5;
+  const byCategory: Partial<Record<Category, number>> = {};
+  // nur Kategorien mit mindestens 3 Bewertungen, zur Mitte gezogen
+  for (const [k, v] of Object.entries(cat)) if (v && v.n >= 3) byCategory[k as Category] = (v.s + overall * 3) / (v.n + 3);
+  const res = { overall, byCategory };
+  learnCache.set(input.ratings, res);
+  return res;
+}
+
 /** Bewertet ein Rezept für eine Mahlzeit. Gibt null zurück, wenn es nicht passt oder die Balance sprengen würde. */
 function scoreRecipe(
   r: Recipe,
@@ -123,24 +280,45 @@ function scoreRecipe(
     if (r.category === 'fleisch' && counts.redMeat >= rules.maxRedMeat) return null;
     if ((r.category === 'fleisch' || r.category === 'gefluegel') && counts.meat >= rules.maxMeatTotal) return null;
     if (carb && (counts.carbs[carb] ?? 0) >= rules.maxSameCarb) return null;
+    if (r.category === 'fisch' && counts.fish >= rules.maxFish) return null;
   }
+  if (rules.onlyCategories?.length && !rules.onlyCategories.includes(r.category)) return null;
 
-  // Allergien schließen ein Rezept aus
+  // Allergien schließen ein Rezept aus: Hauptallergene (Auswahl) und Freitext
   const text = (' ' + r.title + ' ' + r.ingredients.map((i) => i.name).join(' ') + ' ').toLowerCase();
+  const allergens = allergensOf(r);
+  const blocked = new Set<string>([...(input.balance?.excludeAllergens ?? []), ...input.dislikes.flatMap((d) => d.allergens ?? [])]);
+  if (allergens.some((a) => blocked.has(a))) return null;
   if (input.dislikes.some((d) => d.allergies?.some((a) => a && text.includes(a)))) return null;
 
   const reasons: string[] = [];
   let score = 0;
 
-  // Familienbewertung: nur der Durchschnitt zählt. Mag eine Person ein Gericht
-  // nicht, kann es trotzdem gekocht werden.
+  // Familienbewertung (5 Sterne von allen): nur der Durchschnitt zählt. Mag eine
+  // Person ein Gericht nicht, kann es trotzdem gekocht werden. Wenige Bewertungen
+  // werden zur Mitte gezogen (Bayes-Mittel), damit eine einzelne 5 nicht alles schlägt.
   const rs = input.ratings[r.id] ?? [];
+  const learn = learned(input);
   if (rs.length) {
     const avg = rs.reduce((s, x) => s + x.stars, 0) / rs.length;
-    score += (avg - 3) * 2;
+    const bayes = (avg * rs.length + learn.overall * 2) / (rs.length + 2);
+    score += (bayes - 3) * 2.5;
     if (avg >= 4) reasons.push(`Ø ${avg.toFixed(1).replace('.', ',')} ★`);
   } else {
+    // Noch nicht bewertet: lernt aus der Kategorie, die euch sonst schmeckt
+    const pref = learn.byCategory[r.category];
+    if (pref != null) {
+      score += (pref - learn.overall) * 1.5;
+      if (pref - learn.overall >= 0.4) reasons.push('Passt zu euren Favoriten');
+    }
     score += 0.3; // Neues ausprobieren
+  }
+
+  // Gelernt aus dem Wochenvorschlag: übernommen (+) oder weggewürfelt (−)
+  const fb = input.feedback?.[r.id];
+  if (fb && fb.accepted + fb.rerolled > 0) {
+    const ratio = (fb.accepted + 1) / (fb.accepted + fb.rerolled + 2); // 0..1, 0,5 = neutral
+    score += (ratio - 0.5) * 4;
   }
 
   // Wünsche
@@ -185,6 +363,31 @@ function scoreRecipe(
     const kcal = r.nutrition?.calories;
     if (kcal && kcal > 950) score -= 1;
     if (r.nutrition?.protein && r.nutrition.protein >= 25 && isVeg(r.category)) score += 0.5;
+
+    // Schwerpunkt des gewählten Profils
+    const n = r.nutrition;
+    if (rules.focus === 'kalorienarm') {
+      if (kcal && kcal <= 600) {
+        score += 2;
+        reasons.push(`${kcal} kcal`);
+      } else if (kcal && kcal > 750) score -= 2.5;
+      if (/salat|suppe|gemüse|bowl|ofengemüse|gedünstet/i.test(r.title)) score += 0.5;
+    }
+    if (rules.focus === 'lowcarb') {
+      if (carb && carb !== 'Brot/Teig') score -= 2;
+      if (carb === 'Brot/Teig') score -= 1.5;
+      if (!carb) score += 1;
+      if (n?.carbs != null) score += n.carbs <= 25 ? 1.5 : n.carbs > 60 ? -1.5 : 0;
+      if (!carb && n?.carbs != null && n.carbs <= 25) reasons.push('Low Carb');
+    }
+    if (rules.focus === 'eiweiss') {
+      if (n?.protein != null) score += n.protein >= 30 ? 2 : n.protein < 15 ? -1 : 0;
+      if (n?.protein != null && n.protein >= 30) reasons.push(`${n.protein} g Eiweiß`);
+    }
+    if (rules.focus === 'mediterran') {
+      if (/olive|tomate|zucchini|aubergine|feta|kichererbse|linse|fisch|lachs|basilikum|paprika/.test(text)) score += 1;
+      if (/sahne|speck|butter/.test(text)) score -= 0.5;
+    }
   }
 
   // Zeit unter der Woche (Frühstück und Mittag noch kürzer)
@@ -209,7 +412,7 @@ function scoreRecipe(
 export function suggestWeek(input: PlannerInput): Suggestion[] {
   const counts = countsOf(input.alreadyPlanned);
   const mainTarget = input.slots.filter((s) => s.meal !== 'fruehstueck').length;
-  const rules = scaledRules(mainTarget + input.alreadyPlanned.length);
+  const rules = scaledRules(mainTarget + input.alreadyPlanned.length, balanceOf(input.balance).rules);
   const used = new Set<string>([...input.alreadyPlanned.map((r) => r.id), ...(input.exclude ?? [])]);
   const out: Suggestion[] = [];
   let prev: Recipe | null = null;
@@ -257,12 +460,14 @@ export function suggestWeek(input: PlannerInput): Suggestion[] {
 }
 
 /** Kurze Bilanz der Woche für die Anzeige (nur Hauptmahlzeiten). */
-export function weekBalance(recipes: Recipe[]) {
+export function weekBalance(recipes: Recipe[], balance?: BalanceSetting | null) {
   const c = countsOf(recipes);
-  const rules = scaledRules(recipes.length);
+  const rules = scaledRules(recipes.length, balanceOf(balance).rules);
   const tips: string[] = [];
   if (c.fish < rules.minFish && recipes.length >= 4) tips.push('Noch kein Fisch diese Woche');
-  if (c.redMeat > rules.maxRedMeat) tips.push('Viel rotes Fleisch');
+  if (c.redMeat > rules.maxRedMeat) tips.push(rules.maxRedMeat === 0 ? 'Rotes Fleisch passt nicht zum Profil' : 'Viel rotes Fleisch');
+  if (c.meat > rules.maxMeatTotal) tips.push(rules.maxMeatTotal === 0 ? 'Fleisch passt nicht zum Profil' : 'Viel Fleisch');
+  if (c.fish > rules.maxFish) tips.push(rules.maxFish === 0 ? 'Fisch passt nicht zum Profil' : 'Viel Fisch');
   if (c.veg < rules.minVeggie && recipes.length >= 5) tips.push('Mehr vegetarische Gerichte einplanen');
   for (const [carb, n] of Object.entries(c.carbs)) if (n > rules.maxSameCarb) tips.push(`${n}× ${carb}`);
   return { counts: c, tips };

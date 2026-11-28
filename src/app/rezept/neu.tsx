@@ -1,10 +1,11 @@
 import * as Clipboard from 'expo-clipboard';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Alert } from '@/lib/alert';
 
 import { Button, CATEGORY_STYLE, Card, Chip, H2, Input, Muted, Row, Screen } from '@/components/ui';
+import { ALLERGENS, detectAllergens, type AllergenKey } from '@/lib/allergens';
 import { importRecipeFromUrl, ingredientsFromText, saveRecipe } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
@@ -41,6 +42,11 @@ export default function NeuesRezept() {
   const [priceText, setPriceText] = useState('');
   const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [allergenOverride, setAllergenOverride] = useState<AllergenKey[] | null>(null);
+  const detected = useMemo(() => detectAllergens(ingredientsFromText(ingText), draft.title), [ingText, draft.title]);
+  const allergens = allergenOverride ?? detected;
+  const toggleAllergen = (k: AllergenKey) =>
+    setAllergenOverride(allergens.includes(k) ? allergens.filter((x) => x !== k) : [...allergens, k]);
 
   function apply(r: RecipeDraft) {
     // Frühstücksrezepte an Stichworten erkennen
@@ -55,6 +61,7 @@ export default function NeuesRezept() {
     setStepText(r.steps.join('\n\n'));
     setTagText(r.tags.join(', '));
     setCatTouched(true);
+    setAllergenOverride(r.allergens ? (r.allergens as AllergenKey[]) : null);
   }
 
   useEffect(() => {
@@ -96,6 +103,7 @@ export default function NeuesRezept() {
       ...draft,
       title: draft.title.trim(),
       ingredients,
+      allergens: allergenOverride,
       price_per_serving: priceText.trim() ? Math.max(0, parseFloat(priceText.replace(',', '.')) || 0) : null,
       tags: tagText
         .split(',')
@@ -126,6 +134,7 @@ export default function NeuesRezept() {
 
   return (
     <Screen>
+      <Stack.Screen options={{ title: id ? 'Gericht anpassen' : 'Neues Gericht' }} />
       {!id && (
         <Card>
           <H2>Von einer Webseite</H2>
@@ -144,7 +153,7 @@ export default function NeuesRezept() {
         </Card>
       )}
 
-      <H2>{id ? 'Rezept bearbeiten' : draft.title ? 'Prüfen und speichern' : 'Oder selbst eintragen'}</H2>
+      <H2>{id ? 'Gericht anpassen' : draft.title ? 'Prüfen und speichern' : 'Oder selbst eintragen'}</H2>
       <Input
         label="Titel"
         value={draft.title}
@@ -220,7 +229,25 @@ export default function NeuesRezept() {
         placeholder="z. B. 2,50"
       />
       <Input label="Stichworte (mit Komma)" value={tagText} onChangeText={setTagText} placeholder="schnell, kinder, sommer" />
-      <Button title={id ? 'Änderungen speichern' : 'Rezept speichern'} onPress={save} loading={saving} />
+      <Card>
+        <H2
+          right={
+            allergenOverride ? <Button small variant="ghost" title="Automatisch" onPress={() => setAllergenOverride(null)} /> : undefined
+          }>
+          Allergene
+        </H2>
+        <Muted style={{ fontSize: 13 }}>
+          {allergenOverride
+            ? 'Von dir festgelegt. „Automatisch“ erkennt sie wieder aus den Zutaten.'
+            : 'Automatisch aus den Zutaten erkannt. Tippen, um zu korrigieren.'}
+        </Muted>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {ALLERGENS.map((a) => (
+            <Chip key={a.key} label={`${a.emoji} ${a.short}`} active={allergens.includes(a.key)} onPress={() => toggleAllergen(a.key)} />
+          ))}
+        </View>
+      </Card>
+      <Button title={id ? 'Änderungen speichern' : 'Gericht speichern'} onPress={save} loading={saving} />
     </Screen>
   );
 }

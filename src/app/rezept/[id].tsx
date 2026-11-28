@@ -6,6 +6,7 @@ import { Alert } from '@/lib/alert';
 
 import { ActionSheet, type SheetOption } from '@/components/sheets';
 import { Button, C, Card, CategoryBadge, H2, Input, Loading, Muted, Row, Screen, Stars } from '@/components/ui';
+import { ALLERGEN_BY_KEY, allergensOf, personAllergens } from '@/lib/allergens';
 import { addRecipesToShopping, itemLabel, rateRecipe, useLiveQuery } from '@/lib/api';
 import { addDays, formatDayMonth, toISODate, WEEKDAYS } from '@/lib/dates';
 import { fitsMeal, MEAL_LABELS, MEAL_ORDER, MEAL_SHORT, type Meal } from '@/lib/planner';
@@ -45,6 +46,8 @@ export default function RezeptDetail() {
 
   const portions = servings ?? recipe.servings;
   const factor = portions / (recipe.servings || 1);
+  const allergens = allergensOf(recipe);
+  const conflicts = members.map((m) => ({ m, hits: personAllergens(m).filter((k) => allergens.includes(k)) })).filter((x) => x.hits.length);
   const avg = data!.ratings.length ? data!.ratings.reduce((s, r) => s + r.stars, 0) / data!.ratings.length : 0;
 
   async function rate(stars: number) {
@@ -115,7 +118,7 @@ export default function RezeptDetail() {
     setSheet({
       title: recipe!.title,
       options: [
-        { label: '✏️ Bearbeiten', onPress: () => router.push({ pathname: '/rezept/neu', params: { id: recipe!.id } }) },
+        { label: '✏️ Gericht anpassen', onPress: () => router.push({ pathname: '/rezept/neu', params: { id: recipe!.id } }) },
         ...(recipe!.source_url ? [{ label: '🌐 Original öffnen', onPress: () => Linking.openURL(recipe!.source_url!) }] : []),
         {
           label: '🗑 Rezept löschen',
@@ -159,6 +162,45 @@ export default function RezeptDetail() {
           <Button style={{ flex: 1 }} variant="secondary" title="💭 Wünschen" onPress={wish} />
           <Button style={{ flex: 1 }} variant="secondary" title="👩‍🍳 Kochmodus" onPress={() => router.push(`/kochmodus/${recipe.id}`)} />
         </Row>
+        <Button
+          variant="secondary"
+          title="✏️ Gericht anpassen"
+          onPress={() => router.push({ pathname: '/rezept/neu', params: { id: recipe.id } })}
+        />
+
+        <Card style={conflicts.length ? { borderColor: '#F5A97A', backgroundColor: '#FFF4EC' } : undefined}>
+          <H2 right={<Muted style={{ fontSize: 12 }}>{recipe.allergens ? 'festgelegt' : 'automatisch erkannt'}</Muted>}>Allergene</H2>
+          {allergens.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {allergens.map((k) => (
+                <View
+                  key={k}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    borderRadius: 12,
+                    backgroundColor: C.card,
+                    borderWidth: 1,
+                    borderColor: C.border,
+                  }}>
+                  <Text style={{ color: C.text, fontSize: 13 }}>
+                    {ALLERGEN_BY_KEY[k].emoji} {ALLERGEN_BY_KEY[k].label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Muted>✅ Keine der 14 Hauptallergene erkannt.</Muted>
+          )}
+          {conflicts.map(({ m, hits }) => (
+            <Text key={m.id} style={{ color: '#B4501E', fontWeight: '600' }}>
+              ⚠️ {m.avatar_emoji} {m.display_name}: {hits.map((k) => ALLERGEN_BY_KEY[k].short).join(', ')}
+            </Text>
+          ))}
+          <Muted style={{ fontSize: 12 }}>
+            Hilfe, keine Garantie. Bei echten Allergien Packungsangaben prüfen. Unter „Gericht anpassen“ korrigierbar.
+          </Muted>
+        </Card>
 
         <Card>
           <H2 right={avg ? <Muted>Ø {avg.toFixed(1).replace('.', ',')}</Muted> : undefined}>Bewertungen</H2>

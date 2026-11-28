@@ -1,5 +1,5 @@
 // Service Worker: App-Dateien offline verfügbar machen (Daten kommen live von Supabase).
-const CACHE = 'essensplan-v2';
+const CACHE = 'essensplan-v3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
   e.waitUntil(

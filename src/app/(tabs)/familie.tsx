@@ -3,8 +3,9 @@ import { Share, Text, View } from 'react-native';
 import { Alert } from '@/lib/alert';
 
 import { PantryCard } from '@/components/pantry';
-import { BringCard, CalendarCard, MealsCard, StaplesCard } from '@/components/settings';
+import { BalanceCard, BringCard, CalendarCard, MealsCard, StaplesCard } from '@/components/settings';
 import { Button, C, Card, H2, Muted, Row, Screen } from '@/components/ui';
+import { ALLERGEN_BY_KEY, personAllergens } from '@/lib/allergens';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
@@ -52,7 +53,19 @@ export default function Familie() {
                 {m.display_name} {m.id === userId ? '(du)' : ''}
               </Text>
               {m.dislikes ? <Muted>Mag nicht: {m.dislikes}</Muted> : null}
-              {m.allergies ? <Muted>⚠ Allergien: {m.allergies}</Muted> : null}
+              {personAllergens(m).length || m.allergies ? (
+                <Muted>
+                  ⚠ Allergien:{' '}
+                  {[
+                    ...(m.allergens ?? [])
+                      .filter((k) => k in ALLERGEN_BY_KEY)
+                      .map((k) => ALLERGEN_BY_KEY[k as keyof typeof ALLERGEN_BY_KEY].short),
+                    m.allergies,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                </Muted>
+              ) : null}
             </View>
             {m.id === userId ? <Muted>Bearbeiten ›</Muted> : null}
           </Row>
@@ -60,6 +73,7 @@ export default function Familie() {
       ))}
       <Muted>Abneigungen und Allergien werden beim Wochenvorschlag berücksichtigt.</Muted>
 
+      <BalanceCard />
       <MealsCard />
       <CalendarCard />
       <BringCard />

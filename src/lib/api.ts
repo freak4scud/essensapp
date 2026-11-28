@@ -4,6 +4,7 @@ import { Linking, Share } from 'react-native';
 
 import { formatAmount, guessAisle, mergeIngredients, parseIngredient } from '../../supabase/functions/_shared/food';
 import { SUPABASE_URL, supabase } from './supabase';
+import { personAllergens } from './allergens';
 import { allergyWords, parseWordList, type PlannerInput } from './planner';
 import type { Profile, Recipe, RecipeDraft, ShoppingItem, Wish } from './types';
 
@@ -203,13 +204,17 @@ export async function loadPlannerInput(
   memberName: (id: string | null | undefined) => string,
 ): Promise<Omit<PlannerInput, 'slots' | 'alreadyPlanned'>> {
   const since = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
-  const [recipes, ratings, wishes, votes, history] = await Promise.all([
+  const [recipes, ratings, wishes, votes, history, feedback, fam] = await Promise.all([
     fetchRecipes(familyId),
     supabase.from('ratings').select('recipe_id, user_id, stars').eq('family_id', familyId),
     supabase.from('wishes').select('*').eq('family_id', familyId).eq('fulfilled', false),
     supabase.from('wish_votes').select('wish_id').eq('family_id', familyId),
     supabase.from('meal_plan_entries').select('recipe_id, day').eq('family_id', familyId).gte('day', since).not('recipe_id', 'is', null),
+    supabase.from('recipe_feedback').select('recipe_id, accepted, rerolled').eq('family_id', familyId),
+    supabase.from('families').select('balance').eq('id', familyId).maybeSingle(),
   ]);
+  const fb: NonNullable<PlannerInput['feedback']> = {};
+  for (const x of feedback.data ?? []) fb[x.recipe_id] = { accepted: x.accepted, rerolled: x.rerolled };
   const r: PlannerInput['ratings'] = {};
   for (const x of ratings.data ?? []) (r[x.recipe_id] ??= []).push(x);
   const h: PlannerInput['history'] = {};
@@ -224,7 +229,14 @@ export async function loadPlannerInput(
       wisher: memberName(w.user_id),
       votes: (votes.data ?? []).filter((v) => v.wish_id === w.id).length,
     })),
-    dislikes: members.map((m) => ({ name: m.display_name, words: parseWordList(m.dislikes), allergies: allergyWords(m.allergies) })),
+    dislikes: members.map((m) => ({
+      name: m.display_name,
+      words: parseWordList(m.dislikes),
+      allergies: allergyWords(m.allergies),
+      allergens: personAllergens(m),
+    })),
+    feedback: fb,
+    balance: (fam.data?.balance as PlannerInput['balance']) ?? null,
   };
 }
 
@@ -245,4 +257,17 @@ export async function bringSync<T = Record<string, unknown>>(
 
 export function calendarUrl(token: string) {
   return `${SUPABASE_URL}/functions/v1/kalender/${token}.ics`;
+}
+
+/** Lernen: Vorschlag übernommen (+1) oder weggewürfelt (+1 rerolled). Fehler sind egal. */
+export async function recordFeedback(recipeIds: string[], kind: 'accepted' | 'rerolled') {
+  await Promise.all(
+    recipeIds.map((id) =>
+      supabase.rpc('bump_recipe_feedback', {
+        p_recipe: id,
+        p_accepted: kind === 'accepted' ? 1 : 0,
+        p_rerolled: kind === 'rerolled' ? 1 : 0,
+      }),
+    ),
+  ).catch(() => null);
 }

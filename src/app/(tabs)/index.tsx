@@ -64,7 +64,7 @@ export default function Woche() {
     .filter((e) => e.meal !== 'fruehstueck' && e.recipe_id)
     .map((e) => recipesById.get(e.recipe_id!))
     .filter(Boolean) as Recipe[];
-  const balance = weekBalance(mainPlanned);
+  const balance = weekBalance(mainPlanned, family!.balance);
   const stats = weekStats(
     weekEntries
       .filter((e) => e.recipe_id && recipesById.get(e.recipe_id))

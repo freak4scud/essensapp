@@ -5,10 +5,12 @@ import { Alert } from '@/lib/alert';
 
 import { Button, C, CATEGORY_STYLE, Card, Chip, Empty, H2, Loading, Muted, RecipeThumb, Row, Screen } from '@/components/ui';
 import { StarterPackButton } from '@/components/starter';
-import { loadPlannerInput } from '@/lib/api';
+import { ALLERGEN_BY_KEY, type AllergenKey } from '@/lib/allergens';
+import { loadPlannerInput, recordFeedback } from '@/lib/api';
 import { addDays, formatDayMonth, fromISODate, startOfWeek, toISODate, WEEKDAYS, weekDays } from '@/lib/dates';
 import {
-  BALANCE_RULES,
+  BALANCE_PRESETS,
+  balanceOf,
   MEAL_ORDER,
   MEAL_SHORT,
   suggestWeek,
@@ -88,6 +90,7 @@ export default function Vorschlag() {
       exclude: slot.recipe ? [slot.recipe.id] : [],
     });
     setSuggestions(suggestions.map((s) => (key(s) === key(slot) ? next : s)));
+    if (slot.recipe) recordFeedback([slot.recipe.id], 'rerolled');
   }
 
   function toggleMeal(m: Meal) {
@@ -121,6 +124,10 @@ export default function Vorschlag() {
     }
     setSaving(false);
     if (error) return Alert.alert('Hoppla', errorText(error));
+    recordFeedback(
+      rows.map((r) => r.recipe_id),
+      'accepted',
+    );
     router.back();
   }
 
@@ -141,20 +148,30 @@ export default function Vorschlag() {
       </Screen>
     );
 
-  const balance = weekBalance([
-    ...keep,
-    ...(suggestions
-      .filter((s) => s.meal !== 'fruehstueck')
-      .map((s) => s.recipe)
-      .filter(Boolean) as Recipe[]),
-  ]);
+  const bal = balanceOf(input.balance);
+  const preset = BALANCE_PRESETS.find((p) => p.id === bal.profile);
+  const balance = weekBalance(
+    [
+      ...keep,
+      ...(suggestions
+        .filter((s) => s.meal !== 'fruehstueck')
+        .map((s) => s.recipe)
+        .filter(Boolean) as Recipe[]),
+    ],
+    input.balance,
+  );
 
   return (
     <Screen>
       <Muted>
-        Woche ab {formatDayMonth(days[0])} Berücksichtigt werden eure Durchschnittsbewertungen, offene Wünsche, was es zuletzt gab,
-        Abneigungen, Allergien und eine ausgewogene Mischung (pro 7 Hauptmahlzeiten höchstens {BALANCE_RULES.maxRedMeat}× rotes Fleisch,
-        mindestens {BALANCE_RULES.minFish}× Fisch und {BALANCE_RULES.minVeggie}× vegetarisch).
+        Woche ab {formatDayMonth(days[0])}. Profil: {preset ? `${preset.emoji} ${preset.label}` : '✍️ Individuell'} (pro 7 Hauptmahlzeiten
+        höchstens {bal.rules.maxRedMeat}× rotes Fleisch, {bal.rules.maxMeatTotal}× Fleisch gesamt, {bal.rules.minFish}–{bal.rules.maxFish}×
+        Fisch, mindestens {bal.rules.minVeggie}× vegetarisch
+        {bal.excludeAllergens.length
+          ? `, ohne ${bal.excludeAllergens.map((k) => ALLERGEN_BY_KEY[k as AllergenKey]?.short ?? k).join(', ')}`
+          : ''}
+        ). Berücksichtigt werden außerdem eure Sterne, was ihr übernehmt oder wegwürfelt, Wünsche, Abneigungen und Allergien. Ändern unter
+        Familie → Ausgewogenheit.
       </Muted>
       <Row style={{ flexWrap: 'wrap' }}>
         {MEAL_ORDER.map((m) => (

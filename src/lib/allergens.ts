@@ -1,0 +1,317 @@
+// Die 14 Hauptallergene nach EU-Lebensmittelinformationsverordnung (LMIV).
+// Erkennung aus den Zutaten ist eine Hilfe, keine Garantie: Bei echten Allergien
+// immer die Packungsangaben prüfen.
+import type { Ingredient } from './types';
+
+export type AllergenKey =
+  | 'gluten'
+  | 'krebstiere'
+  | 'ei'
+  | 'fisch'
+  | 'erdnuss'
+  | 'soja'
+  | 'milch'
+  | 'nuesse'
+  | 'sellerie'
+  | 'senf'
+  | 'sesam'
+  | 'sulfite'
+  | 'lupinen'
+  | 'weichtiere';
+
+export const ALLERGENS: { key: AllergenKey; label: string; short: string; emoji: string; hint: string }[] = [
+  { key: 'gluten', label: 'Gluten', short: 'Gluten', emoji: '🌾', hint: 'Weizen, Dinkel, Roggen, Gerste, Hafer' },
+  { key: 'milch', label: 'Milch / Laktose', short: 'Milch', emoji: '🥛', hint: 'Milch, Sahne, Käse, Butter, Joghurt' },
+  { key: 'ei', label: 'Eier', short: 'Ei', emoji: '🥚', hint: 'Eier, Mayonnaise' },
+  { key: 'nuesse', label: 'Schalenfrüchte (Nüsse)', short: 'Nüsse', emoji: '🌰', hint: 'Haselnuss, Walnuss, Mandel, Cashew' },
+  { key: 'erdnuss', label: 'Erdnüsse', short: 'Erdnuss', emoji: '🥜', hint: 'Erdnüsse, Erdnussbutter' },
+  { key: 'soja', label: 'Soja', short: 'Soja', emoji: '🫘', hint: 'Sojasauce, Tofu, Tempeh' },
+  { key: 'fisch', label: 'Fisch', short: 'Fisch', emoji: '🐟', hint: 'Fisch, Fischsauce' },
+  { key: 'krebstiere', label: 'Krebstiere', short: 'Krebstiere', emoji: '🦐', hint: 'Garnelen, Shrimps, Krabben' },
+  { key: 'weichtiere', label: 'Weichtiere', short: 'Weichtiere', emoji: '🦑', hint: 'Muscheln, Tintenfisch' },
+  { key: 'sellerie', label: 'Sellerie', short: 'Sellerie', emoji: '🥬', hint: 'Sellerie, Suppengrün' },
+  { key: 'senf', label: 'Senf', short: 'Senf', emoji: '🟡', hint: 'Senf' },
+  { key: 'sesam', label: 'Sesam', short: 'Sesam', emoji: '⚪', hint: 'Sesam, Tahin' },
+  { key: 'sulfite', label: 'Sulfite', short: 'Sulfite', emoji: '🍷', hint: 'Wein, Balsamico, Trockenobst' },
+  { key: 'lupinen', label: 'Lupinen', short: 'Lupinen', emoji: '🌼', hint: 'Lupinenmehl' },
+];
+
+export const ALLERGEN_BY_KEY = Object.fromEntries(ALLERGENS.map((a) => [a.key, a])) as Record<AllergenKey, (typeof ALLERGENS)[number]>;
+
+/** Begriffe, die ein Allergen anzeigen. `exclude` entfernt Fehltreffer vorher aus dem Text. */
+const RULES: Record<AllergenKey, { words: string[]; exclude?: string[]; wordStart?: string[] }> = {
+  gluten: {
+    words: [
+      'weizen',
+      'dinkel',
+      'roggen',
+      'gerste',
+      'hafer',
+      'grünkern',
+      'emmer',
+      'kamut',
+      'mehl',
+      'grieß',
+      'nudel',
+      'spaghetti',
+      'pasta',
+      'penne',
+      'lasagne',
+      'tagliatelle',
+      'fusilli',
+      'farfalle',
+      'rigatoni',
+      'tortellini',
+      'ravioli',
+      'maultasche',
+      'gnocchi',
+      'spätzle',
+      'brot',
+      'brötchen',
+      'toast',
+      'baguette',
+      'ciabatta',
+      'semmel',
+      'couscous',
+      'bulgur',
+      'paniermehl',
+      'panko',
+      'blätterteig',
+      'pizzateig',
+      'mürbeteig',
+      'hefeteig',
+      'strudelteig',
+      'filoteig',
+      'yufka',
+      'wrap',
+      'tortilla',
+      'sojasauce',
+      'sojasoße',
+      'bier',
+      'seitan',
+      'knödel',
+      'croutons',
+      'zwieback',
+      'keks',
+      'biskuit',
+      'bandnudel',
+      'udon',
+      'ramen',
+      'mie-nudel',
+      'eiernudel',
+    ],
+    exclude: [
+      'glutenfrei',
+      'reismehl',
+      'maismehl',
+      'maisstärke',
+      'kartoffelmehl',
+      'kichererbsenmehl',
+      'buchweizen',
+      'mandelmehl',
+      'kokosmehl',
+      'reisnudel',
+      'glasnudel',
+      'maistortilla',
+      'tamari',
+      'kartoffelknödel',
+    ],
+  },
+  milch: {
+    words: [
+      'milch',
+      'sahne',
+      'schmand',
+      'saure sahne',
+      'crème fraîche',
+      'creme fraiche',
+      'crème',
+      'käse',
+      'butter',
+      'joghurt',
+      'jogurt',
+      'quark',
+      'mozzarella',
+      'parmesan',
+      'pecorino',
+      'gouda',
+      'emmentaler',
+      'feta',
+      'ricotta',
+      'mascarpone',
+      'halloumi',
+      'burrata',
+      'molke',
+      'buttermilch',
+      'kefir',
+      'skyr',
+      'ghee',
+      'gorgonzola',
+      'camembert',
+      'brie',
+      'cheddar',
+      'bergkäse',
+      'raclette',
+    ],
+    exclude: [
+      'kokosmilch',
+      'hafermilch',
+      'sojamilch',
+      'mandelmilch',
+      'reismilch',
+      'erdnussbutter',
+      'kakaobutter',
+      'laktosefrei',
+      'kokosjoghurt',
+      'sojajoghurt',
+      'margarine',
+      'butternut',
+      'vegane butter',
+      'veganer käse',
+    ],
+  },
+  ei: { words: ['eier', 'eigelb', 'eiweiß', 'eiklar', 'mayonnaise', 'mayo', 'eiernudel', 'baiser'], wordStart: ['ei'] },
+  nuesse: {
+    words: [
+      'haselnuss',
+      'haselnüsse',
+      'walnuss',
+      'walnüsse',
+      'mandel',
+      'cashew',
+      'pistazie',
+      'pekan',
+      'macadamia',
+      'paranuss',
+      'nuss',
+      'nüsse',
+      'marzipan',
+      'nougat',
+      'krokant',
+    ],
+    exclude: ['muskatnuss', 'kokosnuss', 'erdnuss', 'erdnüsse', 'muskat'],
+  },
+  erdnuss: { words: ['erdnuss', 'erdnüsse', 'erdnussbutter', 'satay'] },
+  soja: { words: ['soja', 'tofu', 'tempeh', 'edamame', 'miso', 'tamari'] },
+  fisch: {
+    words: [
+      'fisch',
+      'lachs',
+      'thunfisch',
+      'kabeljau',
+      'seelachs',
+      'forelle',
+      'sardelle',
+      'sardine',
+      'anchovis',
+      'makrele',
+      'hering',
+      'dorsch',
+      'zander',
+      'pangasius',
+      'scholle',
+      'rotbarsch',
+      'heilbutt',
+      'saibling',
+      'wolfsbarsch',
+      'dorade',
+      'matjes',
+      'fischsauce',
+      'worcestershire',
+      'worcestersauce',
+      'bonito',
+      'surimi',
+    ],
+  },
+  krebstiere: { words: ['garnele', 'shrimp', 'scampi', 'krabbe', 'hummer', 'languste', 'krebs', 'gambas', 'flusskrebs', 'crevette'] },
+  weichtiere: {
+    words: [
+      'muschel',
+      'tintenfisch',
+      'calamari',
+      'kalmar',
+      'oktopus',
+      'pulpo',
+      'schnecke',
+      'sepia',
+      'auster',
+      'austernsauce',
+      'austernsoße',
+    ],
+  },
+  sellerie: { words: ['sellerie', 'suppengrün', 'selleriesalz'] },
+  senf: { words: ['senf', 'senfsaat', 'senfkörner'] },
+  sesam: { words: ['sesam', 'tahin', 'tahini', 'hummus'] },
+  sulfite: {
+    words: [
+      'wein',
+      'weißwein',
+      'rotwein',
+      'sekt',
+      'prosecco',
+      'balsamico',
+      'trockenobst',
+      'rosinen',
+      'getrocknete aprikosen',
+      'sherry',
+      'portwein',
+      'marsala',
+    ],
+    exclude: ['weinstein', 'weintraube', 'weinbeere'],
+  },
+  lupinen: { words: ['lupine'] },
+};
+
+function textOf(ingredients: Pick<Ingredient, 'name'>[] | null | undefined, title = '') {
+  return (' ' + [title, ...(ingredients ?? []).map((i) => i.name)].join(' , ') + ' ').toLowerCase();
+}
+
+/** Erkennt Hauptallergene aus Titel und Zutaten. */
+export function detectAllergens(ingredients: Pick<Ingredient, 'name'>[] | null | undefined, title = ''): AllergenKey[] {
+  const base = textOf(ingredients, title);
+  const found: AllergenKey[] = [];
+  for (const a of ALLERGENS) {
+    const rule = RULES[a.key];
+    let t = base;
+    for (const ex of rule.exclude ?? []) t = t.split(ex).join(' ');
+    const hit =
+      rule.words.some((w) => t.includes(w)) || (rule.wordStart ?? []).some((w) => new RegExp(`(^|[^a-zäöüß])${w}([^a-zäöüß]|$)`).test(t));
+    if (hit) found.push(a.key);
+  }
+  return found;
+}
+
+/** Allergene eines Rezepts: gespeicherte Auswahl, sonst automatisch erkannt. */
+export function allergensOf(r: { allergens?: string[] | null; ingredients: Pick<Ingredient, 'name'>[]; title: string }): AllergenKey[] {
+  if (r.allergens) return r.allergens.filter((k): k is AllergenKey => k in ALLERGEN_BY_KEY);
+  return detectAllergens(r.ingredients, r.title);
+}
+
+/** Freitext wie „Nüsse, Laktose“ auf Allergen-Schlüssel abbilden. */
+export function allergensFromText(text: string | null | undefined): AllergenKey[] {
+  const map: [RegExp, AllergenKey][] = [
+    [/gluten|zöliak|weizen/, 'gluten'],
+    [/laktose|milch|lactose/, 'milch'],
+    [/\bei(er)?\b|hühnerei/, 'ei'],
+    [/erdnuss/, 'erdnuss'],
+    [/nuss|nüsse|mandel|haselnuss|walnuss|cashew/, 'nuesse'],
+    [/soja/, 'soja'],
+    [/fisch/, 'fisch'],
+    [/krebs|garnele|shrimp|krabbe|meeresfrücht/, 'krebstiere'],
+    [/muschel|weichtier|tintenfisch/, 'weichtiere'],
+    [/sellerie/, 'sellerie'],
+    [/senf/, 'senf'],
+    [/sesam/, 'sesam'],
+    [/sulfit|schwefel/, 'sulfite'],
+    [/lupine/, 'lupinen'],
+  ];
+  const t = (text ?? '').toLowerCase();
+  const out = new Set<AllergenKey>();
+  for (const part of t.split(/[,;\n]/)) for (const [re, k] of map) if (re.test(part)) out.add(k);
+  return [...out];
+}
+
+/** Alle Allergene einer Person (Auswahl plus Freitext). */
+export function personAllergens(p: { allergens?: string[] | null; allergies?: string | null }): AllergenKey[] {
+  return [...new Set([...((p.allergens ?? []) as AllergenKey[]), ...allergensFromText(p.allergies)])];
+}

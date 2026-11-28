@@ -36,7 +36,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
       supabase
         .from('family_members')
-        .select('family_id, families(id, name, invite_code, pantry, meals_enabled, staples, calendar_token)')
+        .select('family_id, families(id, name, invite_code, pantry, meals_enabled, staples, calendar_token, balance)')
         .eq('user_id', uid)
         .limit(1),
     ]);

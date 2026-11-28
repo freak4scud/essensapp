@@ -35,7 +35,7 @@ function RootStack() {
       <Stack.Protected guard={!!session && !!family}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="rezept/[id]" options={{ title: 'Rezept' }} />
-        <Stack.Screen name="rezept/neu" options={{ title: 'Rezept hinzufügen', presentation: 'modal' }} />
+        <Stack.Screen name="rezept/neu" options={{ title: 'Neues Gericht', presentation: 'modal' }} />
         <Stack.Screen name="kochmodus/[id]" options={{ title: 'Kochmodus', presentation: 'fullScreenModal' }} />
         <Stack.Screen name="entdecken" options={{ title: 'Inspiration' }} />
         <Stack.Screen name="vorschlag" options={{ title: 'Wochenvorschlag' }} />
