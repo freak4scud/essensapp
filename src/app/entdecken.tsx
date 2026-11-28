@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, ScrollView, Text, View } from 'react-native';
+import { Linking, ScrollView, Text, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 
 import { Button, C, Card, CategoryBadge, Chip, Empty, H2, Input, Loading, Muted, Row, Screen } from '@/components/ui';
 import { discoverRecipes, saveRecipe } from '@/lib/api';

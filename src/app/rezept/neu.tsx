@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 
 import { Button, CATEGORY_STYLE, Card, Chip, H2, Input, Muted, Row, Screen } from '@/components/ui';
 import { importRecipeFromUrl, ingredientsFromText, saveRecipe } from '@/lib/api';

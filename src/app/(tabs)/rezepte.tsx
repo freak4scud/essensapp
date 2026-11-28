@@ -18,6 +18,7 @@ import {
   Screen,
   Stars,
 } from '@/components/ui';
+import { StarterPackButton } from '@/components/starter';
 import { fetchRecipes, useLiveQuery } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -33,7 +34,7 @@ export default function Rezepte() {
   const [sort, setSort] = useState<Sort>('beliebt');
   const [onlyUnrated, setOnlyUnrated] = useState(false);
 
-  const { data, loading } = useLiveQuery(
+  const { data, loading, reload } = useLiveQuery(
     async () => {
       const [recipes, ratings] = await Promise.all([
         fetchRecipes(familyId),
@@ -111,8 +112,9 @@ export default function Rezepte() {
           text={
             data?.recipes.length
               ? 'Nichts gefunden.'
-              : 'Noch keine Rezepte. Füge einen Link von Chefkoch & Co. ein oder hol dir Inspiration.'
+              : 'Noch keine Rezepte. Lade ein Startpaket, füge einen Link von Chefkoch & Co. ein (+ Rezept) oder hol dir Inspiration.'
           }
+          action={data?.recipes.length ? undefined : <StarterPackButton onDone={reload} />}
         />
       ) : (
         list.map(({ r, avg, count }) => (

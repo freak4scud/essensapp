@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert } from '@/lib/alert';
 
 import { Button, Card, H2, Input, Muted, Screen } from '@/components/ui';
 import { useSession } from '@/lib/session';

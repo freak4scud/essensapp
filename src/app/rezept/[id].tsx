@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 
 import { ActionSheet, type SheetOption } from '@/components/sheets';
 import { Button, C, Card, CategoryBadge, H2, Input, Loading, Muted, Row, Screen, Stars } from '@/components/ui';

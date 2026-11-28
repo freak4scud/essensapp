@@ -1,13 +1,24 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 
 import { Button, C, Card, Chip, Empty, H2, Input, Loading, Muted, Row, Screen } from '@/components/ui';
-import { bringSync, itemLabel, sendToBring, shareList, useLiveQuery } from '@/lib/api';
+import {
+  addRecipesToShopping,
+  bringSync,
+  DEFAULT_PANTRY,
+  importRecipeFromUrl,
+  itemLabel,
+  saveRecipe,
+  sendToBring,
+  shareList,
+  useLiveQuery,
+} from '@/lib/api';
 import { setChecked, loadShopping } from '@/lib/offline';
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
-import type { ShoppingItem } from '@/lib/types';
+import type { Recipe, ShoppingItem } from '@/lib/types';
 import { AISLE_ORDER, guessAisle, parseIngredient } from '../../../supabase/functions/_shared/food';
 
 type BringStatus = { linked: boolean; listName: string | null; hasList: boolean };
@@ -17,6 +28,7 @@ export default function Einkauf() {
   const familyId = family!.id;
   const [text, setText] = useState('');
   const [bringBusy, setBringBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [bringStatus, setBringStatus] = useState<BringStatus | null>(null);
 
   const { data, loading, reload, setData } = useLiveQuery(() => loadShopping(familyId), [familyId], ['shopping_items']);
@@ -52,14 +64,44 @@ export default function Einkauf() {
     reload();
   }
 
+  /** Rezept-Link einfügen: Rezept laden, in der Sammlung speichern, Zutaten auf die Liste. */
+  async function addFromLink(url: string) {
+    const draft = await importRecipeFromUrl(url);
+    const { data: existing } = await supabase
+      .from('recipes')
+      .select('*')
+      .eq('family_id', familyId)
+      .eq('source_url', draft.source_url ?? url)
+      .maybeSingle();
+    const recipe = (existing as Recipe | null) ?? (await saveRecipe(familyId, draft));
+    const n = await addRecipesToShopping(familyId, [{ recipe, servings: recipe.servings || 4 }], family!.pantry ?? DEFAULT_PANTRY);
+    return { title: recipe.title, n, isNew: !existing };
+  }
+
   async function add() {
-    await insertLines(
-      text
-        .split(/\n|,(?!\d)/)
-        .map((l) => l.trim())
-        .filter(Boolean),
-    );
-    setText('');
+    const parts = text
+      .split(/\n|,(?!\d)|\s+(?=https?:\/\/)/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!parts.length) return;
+    const links = parts.filter((p) => /^https?:\/\//i.test(p));
+    const lines = parts.filter((p) => !/^https?:\/\//i.test(p));
+    setAdding(true);
+    try {
+      const done: string[] = [];
+      for (const url of links) {
+        const r = await addFromLink(url);
+        done.push(`„${r.title}“: ${r.n} Zutaten${r.isNew ? ' (Rezept gespeichert)' : ''}`);
+      }
+      await insertLines(lines);
+      setText('');
+      reload();
+      if (done.length) Alert.alert('Auf der Liste', done.join('\n'));
+    } catch (e) {
+      Alert.alert('Link konnte nicht gelesen werden', errorText(e));
+    } finally {
+      setAdding(false);
+    }
   }
 
   async function toggle(item: ShoppingItem) {
@@ -153,11 +195,12 @@ export default function Einkauf() {
         <Input
           value={text}
           onChangeText={setText}
-          placeholder="Hinzufügen, z. B. 2 l Milch, Brot"
+          placeholder="z. B. 2 l Milch, Brot oder Rezept-Link einfügen"
           onSubmitEditing={add}
           returnKeyType="done"
         />
-        <Button title="Hinzufügen" onPress={add} />
+        <Button title="Hinzufügen" onPress={add} loading={adding} />
+        <Muted style={{ fontSize: 13 }}>Tipp: Einen Link von Chefkoch & Co. einfügen, dann landen alle Zutaten auf der Liste.</Muted>
         {staples.length > 0 && (
           <>
             <Muted style={{ fontSize: 13 }}>Immer wieder gebraucht (tippen zum Hinzufügen):</Muted>

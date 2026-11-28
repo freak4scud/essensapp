@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Alert, Share, Text, View } from 'react-native';
+import { Share, Text, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 
 import { PantryCard } from '@/components/pantry';
 import { BringCard, CalendarCard, MealsCard, StaplesCard } from '@/components/settings';

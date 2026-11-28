@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 
 import { Button, C, Input, Muted, Screen } from '@/components/ui';
 import { errorText, supabase } from '@/lib/supabase';

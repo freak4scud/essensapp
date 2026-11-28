@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 
 import { Button, C, CATEGORY_STYLE, Card, Loading, Muted, Row, Screen } from '@/components/ui';
 import { useLiveQuery } from '@/lib/api';

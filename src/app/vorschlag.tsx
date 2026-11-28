@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Switch, Text, View } from 'react-native';
+import { Switch, Text, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 
 import { Button, C, CATEGORY_STYLE, Card, Chip, Empty, H2, Loading, Muted, RecipeThumb, Row, Screen } from '@/components/ui';
+import { StarterPackButton } from '@/components/starter';
 import { loadPlannerInput } from '@/lib/api';
 import { addDays, formatDayMonth, fromISODate, startOfWeek, toISODate, WEEKDAYS, weekDays } from '@/lib/dates';
 import {
@@ -36,6 +38,7 @@ export default function Vorschlag() {
   const [fillAll, setFillAll] = useState(false);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [saving, setSaving] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     (async () => {
@@ -46,7 +49,7 @@ export default function Vorschlag() {
       setInput(base);
       setPlanned((week.data ?? []) as PlanEntry[]);
     })().catch((e) => Alert.alert('Hoppla', errorText(e)));
-  }, [familyId, days, members, memberName]);
+  }, [familyId, days, members, memberName, reloadKey]);
 
   const recipesById = useMemo(() => new Map((input?.recipes ?? []).map((r) => [r.id, r])), [input]);
   const slots = useMemo(
@@ -128,7 +131,12 @@ export default function Vorschlag() {
         <Empty
           emoji="📖"
           text="Für einen Wochenvorschlag braucht die App ein paar Rezepte. Importiere ein paar Lieblingsgerichte oder hol dir Inspiration."
-          action={<Button title="💡 Inspiration holen" onPress={() => router.replace('/entdecken')} />}
+          action={
+            <>
+              <StarterPackButton onDone={() => setReloadKey((k) => k + 1)} />
+              <Button variant="secondary" title="💡 Inspiration holen" onPress={() => router.replace('/entdecken')} />
+            </>
+          }
         />
       </Screen>
     );

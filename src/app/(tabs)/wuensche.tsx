@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 
 import { RecipePicker } from '@/components/sheets';
 import { Button, C, Card, Empty, H2, Input, Loading, Muted, Row, Screen } from '@/components/ui';

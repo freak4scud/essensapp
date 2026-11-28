@@ -1,6 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Platform, Share, Text, View } from 'react-native';
+import { Linking, Platform, Share, Text, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 
 import { bringSync, calendarUrl } from '@/lib/api';
 import { MEAL_LABELS, MEAL_ORDER, type Meal } from '@/lib/planner';
