@@ -1,25 +1,35 @@
-// Baut die Web-App (PWA) nach dist/ und ergänzt Manifest, Icons und Service Worker.
+// Baut die Webseite für Netlify nach site/:
+//   site/            Startseite (aus website/) mit Download und Installation
+//   site/app/        die Web-App (PWA) mit allen Funktionen
+//   site/downloads/  Android-App (APK), falls vorhanden
 // Aufruf: npm run build:web
 import { execSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 execSync('npx expo export --platform web', { stdio: 'inherit', env: { ...process.env } });
 
 const file = 'dist/index.html';
 let html = readFileSync(file, 'utf8');
 const head = `
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" href="/app/manifest.webmanifest" />
     <meta name="theme-color" content="#E2603B" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Essensplan" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="/app/apple-touch-icon.png" />
     <meta name="description" content="Gemeinsam als Familie Essen planen, Rezepte bewerten, Wünsche sammeln und einkaufen." />`;
 const sw = `
-    <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));</script>`;
+    <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }));</script>`;
 html = html.replace('<html lang="en">', '<html lang="de">').replace('</head>', head + '\n  </head>').replace('</body>', sw + '\n  </body>');
 html = html.replace(/<title>.*?<\/title>/, '<title>Essensplan</title>');
 html = html.replace('content="width=device-width, initial-scale=1, shrink-to-fit=no"', 'content="width=device-width, initial-scale=1, viewport-fit=cover"');
 writeFileSync(file, html);
-console.log('PWA fertig in dist/');
+
+rmSync('site', { recursive: true, force: true });
+mkdirSync('site/app', { recursive: true });
+cpSync('dist', 'site/app', { recursive: true });
+cpSync('website', 'site', { recursive: true });
+for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) cpSync(`public/${f}`, `site/${f}`);
+if (existsSync('downloads')) cpSync('downloads', 'site/downloads', { recursive: true });
+console.log('Webseite fertig in site/ (App unter /app)');

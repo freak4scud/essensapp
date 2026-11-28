@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Essensplan – gemeinsam als Familie Essen planen</title>
+  <meta name="description" content="Die kostenlose App für die Familien-Essensplanung: Wochenplan für Frühstück, Mittag und Abend, Rezepte von Chefkoch & Co., Bewertungen, Wünsche, Einkaufsliste mit Bring!." />
+  <meta name="theme-color" content="#E2603B" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta property="og:title" content="Essensplan – gemeinsam als Familie Essen planen" />
+  <meta property="og:description" content="Wochenplan, Rezepte, Wünsche und Einkaufsliste für die ganze Familie." />
+  <meta property="og:image" content="/icon-512.png" />
+  <style>
+    :root {
+      --bg: #FBF7F2; --card: #FFFFFF; --text: #2B2622; --muted: #7A706A; --border: #EDE4DC;
+      --primary: #E2603B; --primary-dark: #C24C2A; --soft: #FBE3D9; --green: #5AA469;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; overflow-x: clip; }
+    .phones { overflow: visible; } body { overflow-x: clip; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    a { color: var(--primary); }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+    header.top { position: sticky; top: 0; z-index: 10; background: rgba(251,247,242,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+    header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; color: var(--text); text-decoration: none; }
+    .brand img { width: 34px; height: 34px; border-radius: 9px; }
+    nav a { margin-left: 18px; color: var(--text); text-decoration: none; font-size: 15px; }
+    nav a.btn { color: #fff; }
+    @media (max-width: 640px) { nav a:not(.btn) { display: none; } }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 22px; border-radius: 14px; font-weight: 700; text-decoration: none; border: 0; cursor: pointer; font-size: 16px; }
+    .btn.primary { background: var(--primary); color: #fff; }
+    .btn.primary:hover { background: var(--primary-dark); }
+    .btn.secondary { background: var(--soft); color: var(--primary); }
+    .btn.small { padding: 9px 16px; font-size: 15px; border-radius: 11px; }
+    .btn[aria-disabled="true"] { opacity: .55; pointer-events: none; }
+
+    .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; padding: 56px 0 40px; }
+    .hero h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.08; margin: 0 0 16px; letter-spacing: -.02em; }
+    .hero h1 span { color: var(--primary); }
+    .hero p.lead { font-size: 19px; color: var(--muted); margin: 0 0 26px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+    .note { font-size: 14px; color: var(--muted); margin-top: 12px; }
+    .phones { position: relative; height: 520px; }
+    .phone { position: absolute; width: 230px; border-radius: 30px; border: 8px solid #2B2622; box-shadow: 0 24px 50px rgba(43,38,34,.22); overflow: hidden; background: #fff; }
+    .phone img { display: block; width: 100%; }
+    .phone.a { left: 0; top: 30px; transform: rotate(-4deg); }
+    .phone.b { right: 0; top: 0; transform: rotate(3deg); }
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; padding-top: 36px; }
+      .phones { height: 430px; max-width: 420px; margin: 0 auto; width: 100%; }
+      .phone { width: 190px; }
+    }
+
+    section { padding: 56px 0; }
+    section h2 { font-size: clamp(26px, 3.5vw, 36px); margin: 0 0 10px; letter-spacing: -.01em; }
+    section .sub { color: var(--muted); margin: 0 0 30px; max-width: 680px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; }
+    .card .ic { font-size: 30px; }
+    .card h3 { margin: 8px 0 6px; font-size: 18px; }
+    .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+    .shots { display: flex; gap: 18px; overflow-x: auto; padding: 6px 2px 18px; scroll-snap-type: x mandatory; }
+    .shots figure { margin: 0; flex: 0 0 220px; scroll-snap-align: start; }
+    .shots img { width: 220px; border-radius: 22px; border: 6px solid #2B2622; display: block; }
+    .shots figcaption { text-align: center; color: var(--muted); font-size: 14px; margin-top: 8px; }
+
+    .download { background: var(--card); border: 1px solid var(--border); border-radius: 24px; padding: 32px; }
+    .dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 8px; }
+    @media (max-width: 860px) { .dl { grid-template-columns: 1fr; } }
+    .dl .card { display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
+    .dl .card.hl { border: 2px solid var(--primary); }
+    .dl ol { margin: 0; padding-left: 20px; color: var(--muted); font-size: 15px; }
+    .tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--primary); background: var(--soft); border-radius: 99px; padding: 2px 10px; }
+
+    .steps { counter-reset: s; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    @media (max-width: 860px) { .steps { grid-template-columns: 1fr; } }
+    .steps .card::before { counter-increment: s; content: counter(s); display: inline-flex; width: 34px; height: 34px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800; align-items: center; justify-content: center; }
+
+    details { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px; margin-bottom: 10px; }
+    summary { font-weight: 700; cursor: pointer; }
+    details p { color: var(--muted); margin: 10px 0 0; }
+
+    footer { border-top: 1px solid var(--border); padding: 28px 0 40px; color: var(--muted); font-size: 14px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/icon-192.png" alt="" />Essensplan</a>
+      <nav>
+        <a href="#funktionen">Funktionen</a>
+        <a href="#download">Download</a>
+        <a href="#fragen">Fragen</a>
+        <a class="btn primary small" href="/app/">App öffnen</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Was essen wir diese Woche? <span>Entscheidet es gemeinsam.</span></h1>
+        <p class="lead">Essensplan ist die App für die ganze Familie: Wochenplan für Frühstück, Mittag und Abend, Rezepte von Chefkoch &amp; Co., Bewertungen und Wünsche von allen, und eine Einkaufsliste, die direkt in Bring! landet.</p>
+        <div class="cta">
+          <a class="btn primary" href="#download">📲 App herunterladen</a>
+          <a class="btn secondary" href="/app/">Im Browser starten</a>
+        </div>
+        <p class="note">Kostenlos · ohne Werbung · für iPhone, Android und Computer</p>
+      </div>
+      <div class="phones" aria-hidden="true">
+        <div class="phone a"><img src="/img/woche.jpg" alt="" /></div>
+        <div class="phone b"><img src="/img/vorschlag.jpg" alt="" /></div>
+      </div>
+    </div>
+
+    <section id="funktionen">
+      <div class="wrap">
+        <h2>Alles, was eine Familie zum Essen planen braucht</h2>
+        <p class="sub">Jede Person hat ein eigenes Konto. Alle sehen denselben Plan und dieselbe Liste, Änderungen erscheinen sofort bei allen.</p>
+        <div class="grid">
+          <div class="card"><div class="ic">📅</div><h3>Wochenplan</h3><p>Frühstück, Mittag und Abendessen getrennt planen, festlegen wer kocht, Vorlagen für Lieblingswochen.</p></div>
+          <div class="card"><div class="ic">✨</div><h3>Ausgewogene Vorschläge</h3><p>Ein Tipp füllt die Woche: wenig rotes Fleisch, Fisch, viel Gemüse, schnelle Gerichte unter der Woche. Jedes Gericht einzeln neu würfeln.</p></div>
+          <div class="card"><div class="ic">🔗</div><h3>Rezepte per Link</h3><p>Link von Chefkoch, EatSmarter, Lecker &amp; Co. einfügen. Zutaten, Schritte, Bild und Nährwerte werden übernommen.</p></div>
+          <div class="card"><div class="ic">⭐</div><h3>Alle bewerten mit</h3><p>Jede Person vergibt Sterne und Notizen. Der Vorschlag nutzt den Familien-Durchschnitt.</p></div>
+          <div class="card"><div class="ic">💭</div><h3>Wünsche &amp; Abstimmung</h3><p>Jede:r wünscht sich etwas, andere stimmen zu. Für Kinder gibt es die Bilder-Abstimmung zwischen drei Gerichten.</p></div>
+          <div class="card"><div class="ic">🛒</div><h3>Einkaufsliste &amp; Bring!</h3><p>Zutaten der Woche mit einem Tipp, nach Abteilungen sortiert, Vorrat wird weggelassen. Direkt an Bring! senden, funktioniert auch offline.</p></div>
+          <div class="card"><div class="ic">💡</div><h3>Inspiration</h3><p>Neue Ideen von Kochseiten, saisonale Vorschläge und „Reste verwerten“ mit dem, was noch da ist.</p></div>
+          <div class="card"><div class="ic">👩‍🍳</div><h3>Kochmodus</h3><p>Schritt für Schritt in großer Schrift, Zutaten abhaken, Bildschirm bleibt an.</p></div>
+          <div class="card"><div class="ic">🗓️</div><h3>Im Kalender</h3><p>Den Plan als Kalender-Abo in Google oder Apple-Kalender, mit Erinnerung, was es heute gibt.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>So sieht's aus</h2>
+        <div class="shots">
+          <figure><img src="/img/woche.jpg" alt="Wochenplan mit Mittag und Abend" loading="lazy" /><figcaption>Wochenplan</figcaption></figure>
+          <figure><img src="/img/vorschlag.jpg" alt="Wochenvorschlag" loading="lazy" /><figcaption>Wochenvorschlag</figcaption></figure>
+          <figure><img src="/img/einkauf.jpg" alt="Einkaufsliste" loading="lazy" /><figcaption>Einkaufsliste</figcaption></figure>
+          <figure><img src="/img/rezept.jpg" alt="Rezept mit Bewertungen" loading="lazy" /><figcaption>Rezept &amp; Bewertungen</figcaption></figure>
+          <figure><img src="/img/familie.jpg" alt="Familie und Einstellungen" loading="lazy" /><figcaption>Familie</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="wrap">
+        <div class="download">
+          <h2>App herunterladen</h2>
+          <p class="sub" id="dl-hint">Wähle dein Gerät. Alle Versionen haben dieselben Funktionen und teilen dieselben Daten.</p>
+          <div class="dl">
+            <div class="card" id="dl-android">
+              <span class="tag">Android</span>
+              <h3 style="margin:0">Android-App (APK)</h3>
+              <ol>
+                <li>APK herunterladen und öffnen.</li>
+                <li>Falls gefragt: „Installation aus dieser Quelle erlauben“.</li>
+                <li>Installieren, öffnen, anmelden.</li>
+              </ol>
+              <a class="btn primary" id="apk-btn" href="/downloads/essensplan.apk" download>⬇️ APK herunterladen</a>
+              <p class="note" id="apk-note" style="margin:0"></p>
+            </div>
+            <div class="card" id="dl-ios">
+              <span class="tag">iPhone &amp; iPad</span>
+              <h3 style="margin:0">Zum Home-Bildschirm</h3>
+              <ol>
+                <li>Diese Seite in <b>Safari</b> öffnen und auf „App öffnen“ tippen.</li>
+                <li>Unten auf <b>Teilen</b> (□↑) tippen.</li>
+                <li><b>„Zum Home-Bildschirm“</b> wählen. Fertig, die App hat ein eigenes Icon.</li>
+              </ol>
+              <a class="btn primary" href="/app/">App öffnen</a>
+            </div>
+            <div class="card" id="dl-web">
+              <span class="tag">Android · Computer</span>
+              <h3 style="margin:0">Als Web-App installieren</h3>
+              <ol>
+                <li>„App öffnen“ in Chrome oder Edge.</li>
+                <li>Menü ⋮ → <b>„App installieren“</b> bzw. Installieren-Symbol in der Adressleiste.</li>
+                <li>Startet danach wie eine normale App.</li>
+              </ol>
+              <a class="btn secondary" href="/app/">App öffnen</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>In drei Schritten startklar</h2>
+        <div class="steps">
+          <div class="card"><h3>Konto anlegen</h3><p>Mit Name, E-Mail und Passwort registrieren.</p></div>
+          <div class="card"><h3>Familie gründen</h3><p>Familie anlegen und den 6-stelligen Einladungscode an alle schicken.</p></div>
+          <div class="card"><h3>Loslegen</h3><p>Startpaket mit Rezepten laden oder eigene Links einfügen, dann „Woche vorschlagen“.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="fragen">
+      <div class="wrap">
+        <h2>Häufige Fragen</h2>
+        <details><summary>Was kostet die App?</summary><p>Nichts. Es gibt keine Werbung und keine Abos.</p></details>
+        <details><summary>Können mehrere Familien die App nutzen?</summary><p>Ja. Jede Familie sieht nur ihre eigenen Rezepte, Pläne und Listen.</p></details>
+        <details><summary>Wie kommt die Einkaufsliste in Bring!?</summary><p>„An Bring! senden“ öffnet Bring! mit allen Einträgen zum Übernehmen. Wer mag, verbindet Bring! im Tab Familie direkt, dann landen die Einträge mit einem Tipp in eurer Liste (experimentell).</p></details>
+        <details><summary>Funktioniert die App im Supermarkt ohne Empfang?</summary><p>Die Einkaufsliste wird auf dem Handy gespeichert. Abhaken geht auch offline und wird später übertragen.</p></details>
+        <details><summary>Warum gibt es die App nicht im App Store?</summary><p>Für eine Familien-App ist das nicht nötig: Auf dem iPhone wird sie über Safari zum Home-Bildschirm hinzugefügt und verhält sich wie eine normale App. Auf Android gibt es zusätzlich die APK.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Essensplan · Eine Familien-App</span>
+      <span><a href="/app/">App öffnen</a> · <a href="#download">Download</a></span>
+    </div>
+  </footer>
+
+  <script>
+    // Passende Download-Variante hervorheben
+    (function () {
+      var ua = navigator.userAgent;
+      var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var isAndroid = /Android/.test(ua);
+      var el = document.getElementById(isIOS ? 'dl-ios' : isAndroid ? 'dl-android' : 'dl-web');
+      if (el) el.classList.add('hl');
+      if (isIOS) document.getElementById('dl-hint').textContent = 'Auf dem iPhone installierst du die App über Safari, das dauert 10 Sekunden.';
+      // Gibt es die APK schon?
+      fetch('/downloads/essensplan.apk', { method: 'HEAD' }).then(function (r) {
+        if (r.ok && !/text\/html/.test(r.headers.get('content-type') || '')) return;
+        throw 0;
+      }).catch(function () {
+        var b = document.getElementById('apk-btn');
+        b.setAttribute('aria-disabled', 'true');
+        b.textContent = 'APK folgt in Kürze';
+        document.getElementById('apk-note').textContent = 'Bis dahin: rechts als Web-App installieren, gleiche Funktionen.';
+      });
+    })();
+  </script>
+</body>
+</html>

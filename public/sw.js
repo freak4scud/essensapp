@@ -1,5 +1,5 @@
 // Service Worker: App-Dateien offline verfügbar machen (Daten kommen live von Supabase).
-const CACHE = 'essensplan-v1';
+const CACHE = 'essensplan-v2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
   e.waitUntil(
@@ -15,10 +15,10 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          caches.open(CACHE).then((c) => c.put('/index.html', res.clone()));
+          caches.open(CACHE).then((c) => c.put('/app/index.html', res.clone()));
           return res;
         })
-        .catch(() => caches.match('/index.html')),
+        .catch(() => caches.match('/app/index.html')),
     );
     return;
   }
