@@ -3,10 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Share } from 'react-native';
 
 import { formatAmount, guessAisle, mergeIngredients, parseIngredient } from '../../supabase/functions/_shared/food';
+import { t } from './i18n';
 import { SUPABASE_URL, supabase } from './supabase';
 import { personAllergens } from './allergens';
 import { allergyWords, parseWordList, type PlannerInput } from './planner';
-import type { Profile, Recipe, RecipeDraft, ShoppingItem, Wish } from './types';
+import type { Profile, Recipe, RecipeDraft, RecipeSite, ShoppingItem, Wish } from './types';
 
 /**
  * Lädt Daten, wenn der Screen sichtbar wird, und erneut, sobald ein anderes
@@ -63,15 +64,81 @@ export async function importRecipeFromUrl(url: string): Promise<RecipeDraft> {
   const { data, error } = await supabase.functions.invoke('import-recipe', { body: { url } });
   if (error) {
     const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
-    throw new Error(body?.error ?? 'Import fehlgeschlagen. Ist die Seite erreichbar?');
+    throw new Error(body?.error ? t(body.error) : t('Import fehlgeschlagen. Ist die Seite erreichbar?'));
   }
   return data.recipe as RecipeDraft;
 }
 
-export async function discoverRecipes(query?: string): Promise<{ query: string; recipes: RecipeDraft[] }> {
-  const { data, error } = await supabase.functions.invoke('import-recipe', { body: { discover: true, query, count: 8 } });
-  if (error) throw new Error('Keine Ideen gefunden. Bitte später nochmal versuchen.');
+export type SearchRegion = 'alle' | 'de' | 'int' | 'eigene';
+
+/** Rezeptsuche über deutsche, internationale und die eigenen Webseiten der Familie. */
+export async function discoverRecipes(
+  familyId: string,
+  opts: { query?: string; country?: string | null; region?: SearchRegion } = {},
+): Promise<{ query: string; recipes: RecipeDraft[] }> {
+  const sites = await listSites(familyId).catch(() => []);
+  const { data, error } = await supabase.functions.invoke('import-recipe', {
+    body: {
+      discover: true,
+      query: opts.query,
+      country: opts.country ?? undefined,
+      region: opts.region ?? 'alle',
+      sites: sites.map((s) => ({ name: s.name, base: s.base_url, search: s.search_url, lang: s.lang })),
+      count: 8,
+    },
+  });
+  if (error) throw new Error(t('Keine Ideen gefunden. Bitte später nochmal versuchen.'));
   return data;
+}
+
+export async function listSites(familyId: string) {
+  const { data } = await supabase.from('recipe_sites').select('*').eq('family_id', familyId).order('created_at');
+  return (data ?? []) as RecipeSite[];
+}
+
+/** Webseite prüfen und als eigene Quelle speichern. */
+export async function addSite(familyId: string, url: string) {
+  const full = /^https?:\/\//i.test(url.trim()) ? url.trim() : 'https://' + url.trim();
+  const { data, error } = await supabase.functions.invoke('import-recipe', { body: { probe: full } });
+  if (error) {
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    throw new Error(body?.error ? t(body.error) : t('Die Webseite konnte nicht geprüft werden.'));
+  }
+  const site = data.site as { name: string; base: string; search: string | null; lang: string };
+  const row = { family_id: familyId, name: site.name, base_url: site.base, search_url: site.search, lang: site.lang };
+  await must(supabase.from('recipe_sites').upsert(row, { onConflict: 'family_id,base_url' }));
+  return site;
+}
+
+const KNOWN_HOSTS = [
+  'chefkoch.de',
+  'eatsmarter.de',
+  'lecker.de',
+  'bbcgoodfood.com',
+  'bbc.co.uk',
+  'recipetineats.com',
+  'marmiton.org',
+  '750g.com',
+  'cuisineaz.com',
+  'recetasgratis.net',
+  'recetas.elperiodico.com',
+  'cookpad.com',
+  'giallozafferano.it',
+  'ricette.giallozafferano.it',
+];
+
+/** Nach einem Import: neue Webseiten automatisch zur Rezeptsuche hinzufügen (im Hintergrund). */
+export async function rememberSite(familyId: string, url: string | null | undefined) {
+  if (!url) return;
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, '');
+    if (KNOWN_HOSTS.includes(host)) return;
+    const sites = await listSites(familyId);
+    if (sites.some((s) => new URL(s.base_url).hostname.replace(/^www\./, '') === host)) return;
+    await addSite(familyId, url);
+  } catch {
+    // nicht schlimm: die Seite wird dann nur nicht automatisch mitgesucht
+  }
 }
 
 export async function saveRecipe(familyId: string, draft: RecipeDraft, id?: string) {
@@ -165,7 +232,7 @@ export function itemLabel(i: { name: string; amount: number | null; unit: string
  * öffnen dann den Import-Link von Bring!.
  */
 export async function sendToBring(familyId: string, items: ShoppingItem[], title = 'Einkaufsliste Essensapp') {
-  if (!items.length) throw new Error('Die Liste ist leer.');
+  if (!items.length) throw new Error(t('Die Liste ist leer.'));
   const row = (await must(
     supabase
       .from('bring_exports')
@@ -192,7 +259,7 @@ export async function sendToBring(familyId: string, items: ShoppingItem[], title
 
 /** Einfacher Weg ohne Bring!: Liste als Text teilen (WhatsApp, Notizen, ...). */
 export async function shareList(items: ShoppingItem[]) {
-  await Share.share({ message: 'Einkaufsliste:\n' + items.map((i) => '• ' + itemLabel(i)).join('\n') });
+  await Share.share({ message: t('Einkaufsliste:') + '\n' + items.map((i) => '• ' + itemLabel(i)).join('\n') });
 }
 
 // ---------------------------------------------------------------- Wochenvorschlag
@@ -250,7 +317,7 @@ export async function bringSync<T = Record<string, unknown>>(
   const { data, error } = await supabase.functions.invoke('bring-sync', { body: { action, familyId, ...extra } });
   if (error) {
     const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
-    throw new Error(body?.error ?? 'Bring! ist gerade nicht erreichbar.');
+    throw new Error(body?.error ? t(body.error) : t('Bring! ist gerade nicht erreichbar.'));
   }
   return data as T;
 }

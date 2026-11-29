@@ -3,11 +3,12 @@
 // Abwechslung bei Beilagen) und die Familie zufrieden ist (Bewertungen, Wünsche,
 // Abneigungen, nicht zu oft dasselbe).
 import { allergensOf, type AllergenKey } from './allergens';
+import { localized, localizedFields, t } from './i18n';
 import type { BalanceRules, BalanceSetting, Category, Recipe } from './types';
 
 export type Meal = 'fruehstueck' | 'mittag' | 'abend';
-export const MEAL_LABELS: Record<Meal, string> = { fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
-export const MEAL_SHORT: Record<Meal, string> = { fruehstueck: '☕ Frühstück', mittag: '🥗 Mittag', abend: '🍽️ Abend' };
+export const MEAL_LABELS: Record<Meal, string> = localized({ fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' });
+export const MEAL_SHORT: Record<Meal, string> = localized({ fruehstueck: '☕ Frühstück', mittag: '🥗 Mittag', abend: '🍽️ Abend' });
 export const MEAL_ORDER: Meal[] = ['fruehstueck', 'mittag', 'abend'];
 
 export type Slot = { day: string; meal: Meal };
@@ -57,103 +58,106 @@ export const BALANCE_PRESETS: {
   text: string;
   rules: BalanceRules;
   excludeAllergens?: AllergenKey[];
-}[] = [
-  {
-    id: 'ausgewogen',
-    label: 'Ausgewogen',
-    emoji: '⚖️',
-    text: 'Nach DGE: wenig rotes Fleisch, 1–2× Fisch, viel Gemüse.',
-    rules: BALANCE_RULES,
-  },
-  {
-    id: 'flexitarisch',
-    label: 'Flexitarisch',
-    emoji: '🥦',
-    text: 'Meist vegetarisch, 1–2× Fleisch oder Geflügel, 1× Fisch.',
-    rules: { ...BALANCE_RULES, maxRedMeat: 1, maxMeatTotal: 2, minVeggie: 4 },
-  },
-  {
-    id: 'mediterran',
-    label: 'Mediterran',
-    emoji: '🫒',
-    text: 'Viel Gemüse und Fisch, selten rotes Fleisch, Olivenöl statt Butter.',
-    rules: { ...BALANCE_RULES, maxRedMeat: 1, maxMeatTotal: 2, minFish: 2, maxFish: 3, minVeggie: 3, focus: 'mediterran' },
-  },
-  {
-    id: 'pescetarisch',
-    label: 'Pescetarisch',
-    emoji: '🐟',
-    text: 'Kein Fleisch, dafür 2–3× Fisch.',
-    rules: { ...BALANCE_RULES, maxRedMeat: 0, maxMeatTotal: 0, minFish: 2, maxFish: 3, minVeggie: 4 },
-  },
-  {
-    id: 'vegetarisch',
-    label: 'Vegetarisch',
-    emoji: '🥕',
-    text: 'Kein Fleisch und kein Fisch.',
-    rules: {
-      ...BALANCE_RULES,
-      maxRedMeat: 0,
-      maxMeatTotal: 0,
-      minFish: 0,
-      maxFish: 0,
-      minVeggie: 7,
-      onlyCategories: ['vegetarisch', 'vegan'],
+}[] = localizedFields(
+  [
+    {
+      id: 'ausgewogen',
+      label: 'Ausgewogen',
+      emoji: '⚖️',
+      text: 'Nach DGE: wenig rotes Fleisch, 1–2× Fisch, viel Gemüse.',
+      rules: BALANCE_RULES,
     },
-  },
-  {
-    id: 'vegan',
-    label: 'Vegan',
-    emoji: '🌱',
-    text: 'Nur vegane Gerichte.',
-    rules: { ...BALANCE_RULES, maxRedMeat: 0, maxMeatTotal: 0, minFish: 0, maxFish: 0, minVeggie: 7, onlyCategories: ['vegan'] },
-  },
-  {
-    id: 'kalorienarm',
-    label: 'Diät (kalorienarm)',
-    emoji: '🏃',
-    text: 'Leichte Gerichte, möglichst unter 600 kcal pro Portion.',
-    rules: { ...BALANCE_RULES, maxRedMeat: 1, maxMeatTotal: 3, minVeggie: 3, focus: 'kalorienarm' },
-  },
-  {
-    id: 'lowcarb',
-    label: 'Low Carb',
-    emoji: '🥩',
-    text: 'Wenig Nudeln, Reis, Kartoffeln und Brot.',
-    rules: { ...BALANCE_RULES, maxRedMeat: 2, maxMeatTotal: 4, minVeggie: 2, maxSameCarb: 1, focus: 'lowcarb' },
-  },
-  {
-    id: 'eiweiss',
-    label: 'Eiweißreich',
-    emoji: '💪',
-    text: 'Für Sport: Gerichte mit viel Eiweiß bevorzugt.',
-    rules: { ...BALANCE_RULES, maxRedMeat: 2, maxMeatTotal: 4, minFish: 1, minVeggie: 2, focus: 'eiweiss' },
-  },
-  {
-    id: 'glutenfrei',
-    label: 'Glutenfrei',
-    emoji: '🌾',
-    text: 'Ausgewogen, ohne Gluten (z. B. bei Zöliakie).',
-    rules: BALANCE_RULES,
-    excludeAllergens: ['gluten'],
-  },
-  {
-    id: 'laktosefrei',
-    label: 'Laktosefrei',
-    emoji: '🥛',
-    text: 'Ausgewogen, ohne Milchprodukte.',
-    rules: BALANCE_RULES,
-    excludeAllergens: ['milch'],
-  },
-];
+    {
+      id: 'flexitarisch',
+      label: 'Flexitarisch',
+      emoji: '🥦',
+      text: 'Meist vegetarisch, 1–2× Fleisch oder Geflügel, 1× Fisch.',
+      rules: { ...BALANCE_RULES, maxRedMeat: 1, maxMeatTotal: 2, minVeggie: 4 },
+    },
+    {
+      id: 'mediterran',
+      label: 'Mediterran',
+      emoji: '🫒',
+      text: 'Viel Gemüse und Fisch, selten rotes Fleisch, Olivenöl statt Butter.',
+      rules: { ...BALANCE_RULES, maxRedMeat: 1, maxMeatTotal: 2, minFish: 2, maxFish: 3, minVeggie: 3, focus: 'mediterran' },
+    },
+    {
+      id: 'pescetarisch',
+      label: 'Pescetarisch',
+      emoji: '🐟',
+      text: 'Kein Fleisch, dafür 2–3× Fisch.',
+      rules: { ...BALANCE_RULES, maxRedMeat: 0, maxMeatTotal: 0, minFish: 2, maxFish: 3, minVeggie: 4 },
+    },
+    {
+      id: 'vegetarisch',
+      label: 'Vegetarisch',
+      emoji: '🥕',
+      text: 'Kein Fleisch und kein Fisch.',
+      rules: {
+        ...BALANCE_RULES,
+        maxRedMeat: 0,
+        maxMeatTotal: 0,
+        minFish: 0,
+        maxFish: 0,
+        minVeggie: 7,
+        onlyCategories: ['vegetarisch', 'vegan'],
+      },
+    },
+    {
+      id: 'vegan',
+      label: 'Vegan',
+      emoji: '🌱',
+      text: 'Nur vegane Gerichte.',
+      rules: { ...BALANCE_RULES, maxRedMeat: 0, maxMeatTotal: 0, minFish: 0, maxFish: 0, minVeggie: 7, onlyCategories: ['vegan'] },
+    },
+    {
+      id: 'kalorienarm',
+      label: 'Diät (kalorienarm)',
+      emoji: '🏃',
+      text: 'Leichte Gerichte, möglichst unter 600 kcal pro Portion.',
+      rules: { ...BALANCE_RULES, maxRedMeat: 1, maxMeatTotal: 3, minVeggie: 3, focus: 'kalorienarm' },
+    },
+    {
+      id: 'lowcarb',
+      label: 'Low Carb',
+      emoji: '🥩',
+      text: 'Wenig Nudeln, Reis, Kartoffeln und Brot.',
+      rules: { ...BALANCE_RULES, maxRedMeat: 2, maxMeatTotal: 4, minVeggie: 2, maxSameCarb: 1, focus: 'lowcarb' },
+    },
+    {
+      id: 'eiweiss',
+      label: 'Eiweißreich',
+      emoji: '💪',
+      text: 'Für Sport: Gerichte mit viel Eiweiß bevorzugt.',
+      rules: { ...BALANCE_RULES, maxRedMeat: 2, maxMeatTotal: 4, minFish: 1, minVeggie: 2, focus: 'eiweiss' },
+    },
+    {
+      id: 'glutenfrei',
+      label: 'Glutenfrei',
+      emoji: '🌾',
+      text: 'Ausgewogen, ohne Gluten (z. B. bei Zöliakie).',
+      rules: BALANCE_RULES,
+      excludeAllergens: ['gluten'],
+    },
+    {
+      id: 'laktosefrei',
+      label: 'Laktosefrei',
+      emoji: '🥛',
+      text: 'Ausgewogen, ohne Milchprodukte.',
+      rules: BALANCE_RULES,
+      excludeAllergens: ['milch'],
+    },
+  ],
+  ['label', 'text'],
+);
 
-export const FOCUS_LABELS: Record<BalanceRules['focus'], string> = {
+export const FOCUS_LABELS: Record<BalanceRules['focus'], string> = localized({
   keiner: 'Kein Schwerpunkt',
   lowcarb: 'Wenig Kohlenhydrate',
   kalorienarm: 'Kalorienarm',
   eiweiss: 'Eiweißreich',
   mediterran: 'Mediterran',
-};
+});
 
 export const DEFAULT_BALANCE: BalanceSetting = { profile: 'ausgewogen', rules: BALANCE_RULES, excludeAllergens: [] };
 
@@ -309,7 +313,7 @@ function scoreRecipe(
     const pref = learn.byCategory[r.category];
     if (pref != null) {
       score += (pref - learn.overall) * 1.5;
-      if (pref - learn.overall >= 0.4) reasons.push('Passt zu euren Favoriten');
+      if (pref - learn.overall >= 0.4) reasons.push(t('Passt zu euren Favoriten'));
     }
     score += 0.3; // Neues ausprobieren
   }
@@ -325,7 +329,7 @@ function scoreRecipe(
   const wish = input.wishes.find((w) => w.recipe_id === r.id);
   if (wish) {
     score += 3 + wish.votes;
-    reasons.push(`Wunsch von ${wish.wisher}`);
+    reasons.push(t('Wunsch von {name}', { name: wish.wisher }));
   }
 
   // Zuletzt gegessen (Frühstück darf sich öfter wiederholen)
@@ -340,7 +344,7 @@ function scoreRecipe(
     else if (main && ago < 28) score -= 1.5;
     else if (main && ago > 45) {
       score += 1;
-      reasons.push('Lange nicht gegessen');
+      reasons.push(t('Lange nicht gegessen'));
     }
   } else if (rs.length) {
     score += 0.5;
@@ -350,7 +354,7 @@ function scoreRecipe(
     // Ausgewogenheit: fehlende Gruppen bevorzugen
     if (r.category === 'fisch' && counts.fish < rules.minFish) {
       score += mainSlotsLeft <= 2 ? 4 : 2;
-      reasons.push('Fisch für die Woche');
+      reasons.push(t('Fisch für die Woche'));
     }
     if (isVeg(r.category) && counts.veg < rules.minVeggie) {
       const missing = rules.minVeggie - counts.veg;
@@ -378,11 +382,11 @@ function scoreRecipe(
       if (carb === 'Brot/Teig') score -= 1.5;
       if (!carb) score += 1;
       if (n?.carbs != null) score += n.carbs <= 25 ? 1.5 : n.carbs > 60 ? -1.5 : 0;
-      if (!carb && n?.carbs != null && n.carbs <= 25) reasons.push('Low Carb');
+      if (!carb && n?.carbs != null && n.carbs <= 25) reasons.push(t('Low Carb'));
     }
     if (rules.focus === 'eiweiss') {
       if (n?.protein != null) score += n.protein >= 30 ? 2 : n.protein < 15 ? -1 : 0;
-      if (n?.protein != null && n.protein >= 30) reasons.push(`${n.protein} g Eiweiß`);
+      if (n?.protein != null && n.protein >= 30) reasons.push(t('{n} g Eiweiß', { n: n.protein }));
     }
     if (rules.focus === 'mediterran') {
       if (/olive|tomate|zucchini|aubergine|feta|kichererbse|linse|fisch|lachs|basilikum|paprika/.test(text)) score += 1;
@@ -394,14 +398,14 @@ function scoreRecipe(
   const maxMin = slot.meal === 'abend' ? rules.maxWeekdayMinutes : slot.meal === 'mittag' ? 30 : 15;
   if (isWeekday(day) && r.total_minutes && r.total_minutes > maxMin) score -= 1.5;
   if (!isWeekday(day) && main && r.total_minutes && r.total_minutes > 60) score += 0.5; // Wochenende: Zeit zum Kochen
-  if (isWeekday(day) && r.total_minutes && r.total_minutes <= 30) reasons.push(`${r.total_minutes} Min.`);
+  if (isWeekday(day) && r.total_minutes && r.total_minutes <= 30) reasons.push(t('{n} Min.', { n: r.total_minutes }));
 
   // Abneigungen machen ein Gericht unwahrscheinlicher, verbieten es aber nicht
   for (const d of input.dislikes) {
     const hit = d.words.find((w) => w && text.includes(w));
     if (hit) {
       score -= 2;
-      reasons.push(`⚠ ${d.name} mag kein(e) ${hit}`);
+      reasons.push(t('⚠ {name} mag kein(e) {what}', { name: d.name, what: hit }));
     }
   }
 
@@ -451,7 +455,9 @@ export function suggestWeek(input: PlannerInput): Suggestion[] {
         ...slot,
         recipe: null,
         reasons: [
-          main ? 'Zu wenige passende Rezepte. Schau unter „Inspiration“.' : 'Keine Frühstücksrezepte. Markiere Rezepte als „Frühstück“.',
+          main
+            ? t('Zu wenige passende Rezepte. Schau unter „Rezeptsuche“.')
+            : t('Keine Frühstücksrezepte. Markiere Rezepte als „Frühstück“.'),
         ],
       });
     }
@@ -464,12 +470,12 @@ export function weekBalance(recipes: Recipe[], balance?: BalanceSetting | null) 
   const c = countsOf(recipes);
   const rules = scaledRules(recipes.length, balanceOf(balance).rules);
   const tips: string[] = [];
-  if (c.fish < rules.minFish && recipes.length >= 4) tips.push('Noch kein Fisch diese Woche');
-  if (c.redMeat > rules.maxRedMeat) tips.push(rules.maxRedMeat === 0 ? 'Rotes Fleisch passt nicht zum Profil' : 'Viel rotes Fleisch');
-  if (c.meat > rules.maxMeatTotal) tips.push(rules.maxMeatTotal === 0 ? 'Fleisch passt nicht zum Profil' : 'Viel Fleisch');
-  if (c.fish > rules.maxFish) tips.push(rules.maxFish === 0 ? 'Fisch passt nicht zum Profil' : 'Viel Fisch');
-  if (c.veg < rules.minVeggie && recipes.length >= 5) tips.push('Mehr vegetarische Gerichte einplanen');
-  for (const [carb, n] of Object.entries(c.carbs)) if (n > rules.maxSameCarb) tips.push(`${n}× ${carb}`);
+  if (c.fish < rules.minFish && recipes.length >= 4) tips.push(t('Noch kein Fisch diese Woche'));
+  if (c.redMeat > rules.maxRedMeat) tips.push(t(rules.maxRedMeat === 0 ? 'Rotes Fleisch passt nicht zum Profil' : 'Viel rotes Fleisch'));
+  if (c.meat > rules.maxMeatTotal) tips.push(t(rules.maxMeatTotal === 0 ? 'Fleisch passt nicht zum Profil' : 'Viel Fleisch'));
+  if (c.fish > rules.maxFish) tips.push(t(rules.maxFish === 0 ? 'Fisch passt nicht zum Profil' : 'Viel Fisch'));
+  if (c.veg < rules.minVeggie && recipes.length >= 5) tips.push(t('Mehr vegetarische Gerichte einplanen'));
+  for (const [carb, n] of Object.entries(c.carbs)) if (n > rules.maxSameCarb) tips.push(`${n}× ${t(carb)}`);
   return { counts: c, tips };
 }
 

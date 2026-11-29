@@ -54,3 +54,15 @@ Quellen: [Fortune – Best meal planning apps](https://fortune.com/article/best-
 | „Powered by Netlify“ ausblenden | Das ist die Netlify-Leiste, die nur angemeldete Team-Mitglieder sehen. Abschalten: Netlify → Projekt → Project configuration → General → Netlify toolbar (bzw. „Collaboration“) → Disable |
 
 Bewusst weggelassen: 6 KI-Vorschläge und 7 Foto-Import („erstmal ohne KI“).
+
+## Themenspeicher umgesetzt (29.11.2026, Version 1.2.0)
+
+| Wunsch | Wo in der App |
+|---|---|
+| „Inspiration“ in „Rezeptsuche“ umbenennen | Rezepte → 💡 Rezeptsuche |
+| Internationale Kochseiten in der Rezeptsuche | BBC Good Food, BBC Food, RecipeTin Eats, Marmiton, 750g, Cuisine AZ, Recetas, Cookpad, GialloZafferano zusätzlich zu Chefkoch, EatSmarter, Lecker |
+| Suche nach Ländern | Rezeptsuche → 🌍 Nach Ländern (18 Küchen), Rezepte → Länder-Filter in der eigenen Sammlung |
+| Rezepte anderer Webseiten, die dauerhaft mitgesucht werden | Rezeptsuche → 🔗 Eigene Webseiten; per Link importierte Seiten kommen automatisch dazu |
+| Quelle am Rezept | Quelle an jedem Suchtreffer, im Rezept als eigene Zeile (öffnet das Original), beim Anlegen/Bearbeiten eintragbar |
+| App in Deutsch, Englisch, Spanisch, Französisch | Familie → Sprache, auch auf der Anmeldeseite |
+| Icons austauschen, klares Design in Pastell Blau-Grau, einladend für Familien | Neue Farben, Linien-Icons, Tab-Leiste und App-Symbol neu |

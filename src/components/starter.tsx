@@ -5,6 +5,7 @@ import { Alert } from '@/lib/alert';
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
 import { Button } from './ui';
+import { t } from '@/lib/i18n';
 
 // Gemischte Suchbegriffe, damit der Wochenvorschlag gleich ausgewogen planen kann
 const STARTER = ['schnelle familienküche', 'vegetarisch', 'lachs', 'hähnchen', 'nudelauflauf', 'linsen'];
@@ -29,18 +30,20 @@ export function StarterPackButton({ onDone, title = '📦 Startpaket laden (ca. 
           .catch(() => null);
       }
       Alert.alert(
-        saved ? 'Startpaket geladen' : 'Keine neuen Rezepte',
+        saved ? t('Startpaket geladen') : t('Keine neuen Rezepte'),
         saved
-          ? `${saved} Rezepte sind jetzt in eurer Sammlung. Bewertet, was euch schmeckt, dann werden die Vorschläge immer besser.`
-          : 'Bitte später nochmal versuchen.',
+          ? t('{n} Rezepte sind jetzt in eurer Sammlung. Bewertet, was euch schmeckt, dann werden die Vorschläge immer besser.', {
+              n: saved,
+            })
+          : t('Bitte später nochmal versuchen.'),
       );
       onDone?.();
     } catch (e) {
-      Alert.alert('Hoppla', errorText(e));
+      Alert.alert(t('Hoppla'), errorText(e));
     } finally {
       setBusy(false);
     }
   }
 
-  return <Button title={busy ? 'Lade Rezepte… (ca. 20 Sek.)' : title} onPress={load} loading={busy} />;
+  return <Button title={busy ? t('Lade Rezepte… (ca. 20 Sek.)') : title} onPress={load} loading={busy} />;
 }

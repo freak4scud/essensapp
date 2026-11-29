@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
+import { t } from './i18n';
+
 // Öffentliche Schlüssel (dürfen in der App stehen, Zugriff regeln die RLS-Policies).
 // Lassen sich per .env überschreiben (EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_KEY).
 export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://yeaemmyhozynettiqztr.supabase.co';
@@ -26,7 +28,7 @@ if (Platform.OS !== 'web') {
 }
 
 export function errorText(e: unknown): string {
-  if (!e) return 'Unbekannter Fehler';
+  if (!e) return t('Unbekannter Fehler');
   if (typeof e === 'string') return e;
   const msg = (e as { message?: string }).message ?? String(e);
   const map: Record<string, string> = {
@@ -34,5 +36,5 @@ export function errorText(e: unknown): string {
     'Email not confirmed': 'Bitte bestätige zuerst deine E-Mail-Adresse (Link in der Mail).',
     'User already registered': 'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden.',
   };
-  return map[msg] ?? msg;
+  return map[msg] ? t(map[msg]) : t(msg);
 }

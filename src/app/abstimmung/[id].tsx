@@ -10,6 +10,7 @@ import { MEAL_LABELS, type Meal } from '@/lib/planner';
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
 import type { Recipe } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 type Poll = { id: string; day: string; meal: Meal; recipe_ids: string[]; closed: boolean };
 
@@ -35,7 +36,7 @@ export default function Abstimmung() {
   );
 
   if (loading && !data) return <Loading />;
-  if (!data?.poll) return <Muted>Abstimmung nicht gefunden.</Muted>;
+  if (!data?.poll) return <Muted>{t('Abstimmung nicht gefunden.')}</Muted>;
   const { poll, recipes, votes } = data;
   const mine = votes.find((v) => v.user_id === userId)?.recipe_id;
   const count = (rid: string) => votes.filter((v) => v.recipe_id === rid).length;
@@ -43,7 +44,7 @@ export default function Abstimmung() {
 
   async function vote(recipeId: string) {
     const { error } = await supabase.from('poll_votes').upsert({ poll_id: poll.id, family_id: family!.id, recipe_id: recipeId });
-    if (error) return Alert.alert('Hoppla', errorText(error));
+    if (error) return Alert.alert(t('Hoppla'), errorText(error));
     reload();
   }
 
@@ -62,18 +63,23 @@ export default function Abstimmung() {
       },
       { onConflict: 'family_id,day,meal' },
     );
-    if (error) return Alert.alert('Hoppla', errorText(error));
+    if (error) return Alert.alert(t('Hoppla'), errorText(error));
     await supabase.from('polls').update({ closed: true }).eq('id', poll.id);
-    Alert.alert('🎉 Entschieden', `${winner.title} gewinnt mit ${count(winner.id)} Stimme(n).`);
+    Alert.alert(t('🎉 Entschieden'), t('{title} gewinnt mit {n} Stimme(n).', { title: winner.title, n: count(winner.id) }));
     router.back();
   }
 
   return (
     <Screen>
       <Text style={{ fontSize: 22, fontWeight: '800', color: C.text, textAlign: 'center' }}>
-        Was wollt ihr am {WEEKDAYS[(fromISODate(poll.day).getDay() + 6) % 7]}, {formatDayMonth(poll.day)} essen?
+        {t('Was wollt ihr am ')}
+        {WEEKDAYS[(fromISODate(poll.day).getDay() + 6) % 7]}, {formatDayMonth(poll.day)}
+        {t(' essen?')}
       </Text>
-      <Muted style={{ textAlign: 'center' }}>{MEAL_LABELS[poll.meal]} · Tippe auf dein Lieblingsgericht</Muted>
+      <Muted style={{ textAlign: 'center' }}>
+        {MEAL_LABELS[poll.meal]}
+        {t(' · Tippe auf dein Lieblingsgericht')}
+      </Muted>
       {recipes.map((r) => {
         const chosen = mine === r.id;
         return (
@@ -112,13 +118,16 @@ export default function Abstimmung() {
         );
       })}
       {missing.length > 0 ? (
-        <Muted style={{ textAlign: 'center' }}>Noch nicht abgestimmt: {missing.map((m) => m.display_name).join(', ')}</Muted>
+        <Muted style={{ textAlign: 'center' }}>
+          {t('Noch nicht abgestimmt: ')}
+          {missing.map((m) => m.display_name).join(', ')}
+        </Muted>
       ) : null}
-      {!poll.closed && <Button title="Abstimmung beenden und einplanen" onPress={finish} disabled={!votes.length} />}
+      {!poll.closed && <Button title={t('Abstimmung beenden und einplanen')} onPress={finish} disabled={!votes.length} />}
       {!poll.closed && (
         <Button
           variant="ghost"
-          title="Abstimmung abbrechen"
+          title={t('Abstimmung abbrechen')}
           onPress={async () => {
             await supabase.from('polls').delete().eq('id', poll.id);
             router.back();

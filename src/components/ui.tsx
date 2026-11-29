@@ -1,5 +1,6 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
-import type { ReactNode } from 'react';
+import { Children, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -9,33 +10,129 @@ import {
   TextInput,
   View,
   type TextInputProps,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { t } from '@/lib/i18n';
 import type { Category } from '@/lib/types';
 
+// Ruhiges Pastell-Design in Blau-Grau: hell, klar, freundlich.
 export const C = {
-  bg: '#FBF7F2',
+  bg: '#F2F5F8',
   card: '#FFFFFF',
-  text: '#2B2622',
-  muted: '#7A716A',
-  border: '#ECE4DA',
-  primary: '#E2603B',
-  primarySoft: '#FBE3D9',
-  green: '#3E8E5A',
-  greenSoft: '#DFF0E4',
-  star: '#F2A51A',
-  danger: '#C0392B',
+  text: '#2B3846',
+  muted: '#6A7886',
+  border: '#DDE5ED',
+  primary: '#557A9F',
+  primaryDark: '#3F6286',
+  primarySoft: '#E3ECF5',
+  accent: '#9DB8CF',
+  green: '#4F8F71',
+  greenSoft: '#E0EFE7',
+  star: '#EDB24A',
+  starOff: '#D7DFE7',
+  danger: '#B5485F',
+  dangerSoft: '#F7E3E7',
+  warnBg: '#FBF3E6',
+  warnBorder: '#E8CFA2',
+  warnText: '#8C6220',
 };
 
-export const CATEGORY_STYLE: Record<Category, { emoji: string; label: string; color: string }> = {
-  fleisch: { emoji: '🥩', label: 'Fleisch', color: '#F6D5CF' },
-  gefluegel: { emoji: '🍗', label: 'Geflügel', color: '#F8E6C8' },
-  fisch: { emoji: '🐟', label: 'Fisch', color: '#D3E6F5' },
-  vegetarisch: { emoji: '🥕', label: 'Vegetarisch', color: '#DFF0E4' },
-  vegan: { emoji: '🌱', label: 'Vegan', color: '#D8F0D0' },
+export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+/** Einheitliche Linien-Icons statt Emojis. */
+export function Icon({ name, size = 18, color = C.primary }: { name: IconName; size?: number; color?: string }) {
+  return <MaterialCommunityIcons name={name} size={size} color={color} />;
+}
+
+/** Emoji am Textanfang -> passendes Icon (gilt für Knöpfe, Chips, Überschriften). */
+export const EMOJI_ICON: Record<string, IconName> = {
+  '🛒': 'cart-outline',
+  '📖': 'book-open-variant',
+  '👍': 'thumb-up-outline',
+  '📅': 'calendar-month-outline',
+  '⏱': 'clock-outline',
+  '💭': 'heart-outline',
+  '✅': 'check-circle-outline',
+  '👩‍🍳': 'chef-hat',
+  '💡': 'magnify',
+  '🔎': 'magnify',
+  '🗑': 'trash-can-outline',
+  '🗳': 'vote-outline',
+  '⚖️': 'scale-balance',
+  '✍️': 'tune-variant',
+  '🍲': 'pot-steam-outline',
+  '🎲': 'dice-5-outline',
+  '🌐': 'web',
+  '🌍': 'earth',
+  '✏️': 'pencil-outline',
+  '🎉': 'party-popper',
+  '🚫': 'filter-remove-outline',
+  '📋': 'clipboard-text-outline',
+  '🛡': 'shield-check-outline',
+  '👪': 'account-group-outline',
+  '📴': 'wifi-off',
+  '🔁': 'repeat',
+  '💾': 'content-save-outline',
+  '✨': 'auto-fix',
+  '💶': 'cash',
+  '🆕': 'new-box',
+  '★': 'star-outline',
+  '🔗': 'link-variant',
+  '➕': 'plus',
+  '+': 'plus',
+  '🗣': 'translate',
+  '⚠️': 'alert-outline',
+  '⚠': 'alert-outline',
+  '🥩': 'food-steak',
+  '🍗': 'food-drumstick-outline',
+  '🐟': 'fish',
+  '🥕': 'carrot',
+  '🌱': 'sprout-outline',
+  '🍽️': 'silverware-fork-knife',
+  '☕': 'coffee-outline',
+  '🥗': 'bowl-mix-outline',
 };
+
+function splitIcon(text: string): [IconName | null, string] {
+  for (const k of Object.keys(EMOJI_ICON)) if (text === k || text.startsWith(k + ' ')) return [EMOJI_ICON[k], text.slice(k.length + 1)];
+  return [null, text];
+}
+
+/** Text mit führendem Emoji als Icon + Text darstellen. */
+function IconLabel({ children, color, size, style }: { children: ReactNode; color: string; size: number; style?: object }) {
+  const arr = Children.toArray(children);
+  let icon: IconName | null = null;
+  if (typeof arr[0] === 'string') {
+    const [i, rest] = splitIcon(arr[0]);
+    if (i) {
+      icon = i;
+      arr[0] = rest;
+    }
+  }
+  const text = <Text style={[{ color, fontSize: size }, icon ? { flexShrink: 1 } : null, style]}>{arr}</Text>;
+  if (!icon) return text;
+  const empty = arr.length === 1 && arr[0] === '';
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+      <Icon name={icon} size={size + 2} color={color} />
+      {!empty && text}
+    </View>
+  );
+}
+
+export const CATEGORY_STYLE: Record<Category, { emoji: string; icon: IconName; label: string; color: string; ink: string }> = {
+  fleisch: { emoji: '🥩', icon: 'food-steak', label: 'Fleisch', color: '#F5DEDF', ink: '#9A4B55' },
+  gefluegel: { emoji: '🍗', icon: 'food-drumstick-outline', label: 'Geflügel', color: '#F6EAD5', ink: '#8C6420' },
+  fisch: { emoji: '🐟', icon: 'fish', label: 'Fisch', color: '#DAE8F5', ink: '#3F6286' },
+  vegetarisch: { emoji: '🥕', icon: 'carrot', label: 'Vegetarisch', color: '#DFEFE5', ink: '#3E7A5C' },
+  vegan: { emoji: '🌱', icon: 'sprout-outline', label: 'Vegan', color: '#E4F1DA', ink: '#4D7A2E' },
+};
+
+/** Übersetzter Kategoriename */
+export const categoryLabel = (c: Category) => t(CATEGORY_STYLE[c]?.label ?? c);
 
 export function Screen({ children, scroll = true, padded = true }: { children: ReactNode; scroll?: boolean; padded?: boolean }) {
   const inner = <View style={[padded && { padding: 16, gap: 12 }]}>{children}</View>;
@@ -59,14 +156,20 @@ export function Title({ children }: { children: ReactNode }) {
 export function H2({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-      <Text style={s.h2}>{children}</Text>
+      <IconLabel color={C.text} size={18} style={{ fontWeight: '700' }}>
+        {children}
+      </IconLabel>
       {right}
     </View>
   );
 }
 
-export function Muted({ children, style }: { children: ReactNode; style?: object }) {
-  return <Text style={[{ color: C.muted, fontSize: 14 }, style]}>{children}</Text>;
+export function Muted({ children, style }: { children: ReactNode; style?: TextStyle }) {
+  return (
+    <IconLabel color={C.muted} size={style?.fontSize ?? 14} style={style}>
+      {children}
+    </IconLabel>
+  );
 }
 
 export function Card({ children, style, onPress }: { children: ReactNode; style?: ViewStyle; onPress?: () => void }) {
@@ -96,7 +199,7 @@ export function Button({
   small?: boolean;
   style?: ViewStyle;
 }) {
-  const bg = { primary: C.primary, secondary: C.primarySoft, ghost: 'transparent', danger: '#FBE0DD' }[variant];
+  const bg = { primary: C.primary, secondary: C.primarySoft, ghost: 'transparent', danger: C.dangerSoft }[variant];
   const fg = { primary: '#fff', secondary: C.primary, ghost: C.primary, danger: C.danger }[variant];
   return (
     <Pressable
@@ -112,7 +215,9 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={fg} />
       ) : (
-        <Text style={{ color: fg, fontWeight: '600', fontSize: small ? 14 : 16 }}>{title}</Text>
+        <IconLabel color={fg} size={small ? 14 : 16} style={{ fontWeight: '600' }}>
+          {title}
+        </IconLabel>
       )}
     </Pressable>
   );
@@ -134,7 +239,9 @@ export function Input(props: TextInputProps & { label?: string }) {
 export function Chip({ label, active, onPress }: { label: string; active?: boolean; onPress?: () => void }) {
   return (
     <Pressable onPress={onPress} style={[s.chip, active && { backgroundColor: C.primary, borderColor: C.primary }]}>
-      <Text style={{ color: active ? '#fff' : C.text, fontSize: 14 }}>{label}</Text>
+      <IconLabel color={active ? '#fff' : C.text} size={14}>
+        {label}
+      </IconLabel>
     </Pressable>
   );
 }
@@ -142,10 +249,9 @@ export function Chip({ label, active, onPress }: { label: string; active?: boole
 export function CategoryBadge({ category }: { category: Category }) {
   const c = CATEGORY_STYLE[category] ?? CATEGORY_STYLE.vegetarisch;
   return (
-    <View style={[s.badge, { backgroundColor: c.color }]}>
-      <Text style={{ fontSize: 12 }}>
-        {c.emoji} {c.label}
-      </Text>
+    <View style={[s.badge, { backgroundColor: c.color, flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
+      <Icon name={c.icon} size={14} color={c.ink} />
+      <Text style={{ fontSize: 12, color: c.ink, fontWeight: '600' }}>{t(c.label)}</Text>
     </View>
   );
 }
@@ -155,34 +261,43 @@ export function Stars({ value, onChange, size = 22 }: { value: number; onChange?
     <View style={{ flexDirection: 'row', gap: 2 }}>
       {[1, 2, 3, 4, 5].map((n) => (
         <Pressable key={n} disabled={!onChange} onPress={() => onChange?.(n)} hitSlop={4}>
-          <Text style={{ fontSize: size, color: n <= Math.round(value) ? C.star : '#DDD3C7' }}>★</Text>
+          <MaterialCommunityIcons
+            name={n <= Math.round(value) ? 'star' : 'star-outline'}
+            size={size}
+            color={n <= Math.round(value) ? C.star : C.starOff}
+          />
         </Pressable>
       ))}
     </View>
   );
 }
 
-export function RecipeThumb({ uri, emoji, size = 64 }: { uri?: string | null; emoji?: string; size?: number }) {
-  if (uri) return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: 12 }} contentFit="cover" />;
+export function RecipeThumb({ uri, category, size = 64 }: { uri?: string | null; category?: Category; size?: number }) {
+  if (uri) return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: 14 }} contentFit="cover" />;
+  const c = category ? CATEGORY_STYLE[category] : null;
   return (
     <View
       style={{
         width: size,
         height: size,
-        borderRadius: 12,
-        backgroundColor: C.primarySoft,
+        borderRadius: 14,
+        backgroundColor: c?.color ?? C.primarySoft,
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      <Text style={{ fontSize: size / 2.2 }}>{emoji ?? '🍽️'}</Text>
+      <Icon name={c?.icon ?? 'silverware-fork-knife'} size={size / 2.4} color={c?.ink ?? C.primary} />
     </View>
   );
 }
 
 export function Empty({ emoji, text, action }: { emoji: string; text: string; action?: ReactNode }) {
+  const icon = EMOJI_ICON[emoji];
   return (
     <View style={{ alignItems: 'center', padding: 32, gap: 12 }}>
-      <Text style={{ fontSize: 48 }}>{emoji}</Text>
+      <View
+        style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+        {icon ? <Icon name={icon} size={40} color={C.primary} /> : <Text style={{ fontSize: 40 }}>{emoji}</Text>}
+      </View>
       <Text style={{ color: C.muted, textAlign: 'center', fontSize: 15 }}>{text}</Text>
       {action}
     </View>
@@ -206,23 +321,28 @@ const s = StyleSheet.create({
   h2: { fontSize: 18, fontWeight: '700', color: C.text },
   card: {
     backgroundColor: C.card,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 18,
+    padding: 16,
     borderWidth: 1,
     borderColor: C.border,
-    gap: 6,
+    gap: 8,
+    shadowColor: '#2B3846',
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
   },
-  button: { borderRadius: 12, paddingVertical: 13, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  button: { borderRadius: 14, paddingVertical: 13, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
   input: {
     backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: C.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     fontSize: 16,
     color: C.text,
   },
-  chip: { borderWidth: 1, borderColor: C.border, backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },
+  chip: { borderWidth: 1, borderColor: C.border, backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 13, paddingVertical: 7 },
   badge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
 });

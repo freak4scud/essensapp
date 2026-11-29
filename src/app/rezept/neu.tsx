@@ -6,12 +6,13 @@ import { Alert } from '@/lib/alert';
 
 import { Button, CATEGORY_STYLE, Card, Chip, H2, Input, Muted, Row, Screen } from '@/components/ui';
 import { ALLERGENS, detectAllergens, type AllergenKey } from '@/lib/allergens';
-import { importRecipeFromUrl, ingredientsFromText, saveRecipe } from '@/lib/api';
+import { importRecipeFromUrl, rememberSite, ingredientsFromText, saveRecipe } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
 import type { Category, Recipe, RecipeDraft } from '@/lib/types';
 import { MEAL_ORDER, MEAL_SHORT } from '@/lib/planner';
 import { guessCategory } from '../../../supabase/functions/_shared/food';
+import { t } from '@/lib/i18n';
 
 const EMPTY: RecipeDraft = {
   title: '',
@@ -90,14 +91,14 @@ export default function NeuesRezept() {
     try {
       apply(await importRecipeFromUrl(u.trim()));
     } catch (e) {
-      Alert.alert('Import nicht möglich', errorText(e) + '\n\nDu kannst das Rezept auch unten von Hand eintragen.');
+      Alert.alert(t('Import nicht möglich'), errorText(e) + '\n\n' + t('Du kannst das Rezept auch unten von Hand eintragen.'));
     } finally {
       setImporting(false);
     }
   }
 
   async function save() {
-    if (!draft.title.trim()) return Alert.alert('Titel fehlt', 'Wie heißt das Gericht?');
+    if (!draft.title.trim()) return Alert.alert(t('Titel fehlt'), t('Wie heißt das Gericht?'));
     const ingredients = ingredientsFromText(ingText);
     const final: RecipeDraft = {
       ...draft,
@@ -123,10 +124,11 @@ export default function NeuesRezept() {
     setSaving(true);
     try {
       const saved = await saveRecipe(family!.id, final, id);
+      if (!id) rememberSite(family!.id, final.source_url);
       router.dismiss();
       if (!id) router.push(`/rezept/${saved.id}`);
     } catch (e) {
-      Alert.alert('Speichern fehlgeschlagen', errorText(e));
+      Alert.alert(t('Speichern fehlgeschlagen'), errorText(e));
     } finally {
       setSaving(false);
     }
@@ -134,38 +136,38 @@ export default function NeuesRezept() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: id ? 'Gericht anpassen' : 'Neues Gericht' }} />
+      <Stack.Screen options={{ title: id ? t('Gericht anpassen') : t('Neues Gericht') }} />
       {!id && (
         <Card>
-          <H2>Von einer Webseite</H2>
-          <Muted>Link von Chefkoch, EatSmarter, HelloFresh und vielen anderen Rezeptseiten.</Muted>
+          <H2>{t('Von einer Webseite')}</H2>
+          <Muted>{t('Link von Chefkoch, EatSmarter, HelloFresh und vielen anderen Rezeptseiten.')}</Muted>
           <Input
             value={url}
             onChangeText={setUrl}
             autoCapitalize="none"
             keyboardType="url"
-            placeholder="https://www.chefkoch.de/rezepte/…"
+            placeholder={t('https://www.chefkoch.de/rezepte/…')}
           />
           <Row>
-            <Button style={{ flex: 1 }} variant="secondary" title="Einfügen" onPress={paste} />
-            <Button style={{ flex: 2 }} title="Importieren" onPress={() => doImport()} loading={importing} />
+            <Button style={{ flex: 1 }} variant="secondary" title={t('Einfügen')} onPress={paste} />
+            <Button style={{ flex: 2 }} title={t('Importieren')} onPress={() => doImport()} loading={importing} />
           </Row>
         </Card>
       )}
 
-      <H2>{id ? 'Gericht anpassen' : draft.title ? 'Prüfen und speichern' : 'Oder selbst eintragen'}</H2>
+      <H2>{id ? t('Gericht anpassen') : draft.title ? t('Prüfen und speichern') : t('Oder selbst eintragen')}</H2>
       <Input
-        label="Titel"
+        label={t('Titel')}
         value={draft.title}
         onChangeText={(title) => setDraft({ ...draft, title })}
-        placeholder="z. B. Omas Kartoffelsuppe"
+        placeholder={t('z. B. Omas Kartoffelsuppe')}
       />
-      <Muted>Kategorie</Muted>
+      <Muted>{t('Kategorie')}</Muted>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
         {(Object.keys(CATEGORY_STYLE) as Category[]).map((c) => (
           <Chip
             key={c}
-            label={`${CATEGORY_STYLE[c].emoji} ${CATEGORY_STYLE[c].label}`}
+            label={`${CATEGORY_STYLE[c].emoji} ${t(CATEGORY_STYLE[c].label)}`}
             active={catTouched && draft.category === c}
             onPress={() => {
               setCatTouched(true);
@@ -174,8 +176,8 @@ export default function NeuesRezept() {
           />
         ))}
       </ScrollView>
-      {!catTouched && <Muted>Wenn du nichts wählst, erkennt die App die Kategorie aus den Zutaten.</Muted>}
-      <Muted>Passt zu</Muted>
+      {!catTouched && <Muted>{t('Wenn du nichts wählst, erkennt die App die Kategorie aus den Zutaten.')}</Muted>}
+      <Muted>{t('Passt zu')}</Muted>
       <Row style={{ flexWrap: 'wrap' }}>
         {MEAL_ORDER.map((m) => (
           <Chip
@@ -192,7 +194,7 @@ export default function NeuesRezept() {
       <Row style={{ alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}>
           <Input
-            label="Portionen"
+            label={t('Portionen')}
             keyboardType="number-pad"
             value={String(draft.servings)}
             onChangeText={(t) => setDraft({ ...draft, servings: Math.max(1, parseInt(t) || 1) })}
@@ -200,7 +202,7 @@ export default function NeuesRezept() {
         </View>
         <View style={{ flex: 1 }}>
           <Input
-            label="Zeit (Min.)"
+            label={t('Zeit (Min.)')}
             keyboardType="number-pad"
             value={draft.total_minutes ? String(draft.total_minutes) : ''}
             onChangeText={(t) => setDraft({ ...draft, total_minutes: parseInt(t) || null })}
@@ -208,38 +210,60 @@ export default function NeuesRezept() {
         </View>
       </Row>
       <Input
-        label="Zutaten (eine pro Zeile)"
+        label={t('Zutaten (eine pro Zeile)')}
         multiline
         value={ingText}
         onChangeText={setIngText}
-        placeholder={'500 g Kartoffeln\n1 Zwiebel\n1 l Gemüsebrühe'}
+        placeholder={t('500 g Kartoffeln\n1 Zwiebel\n1 l Gemüsebrühe')}
       />
       <Input
-        label="Zubereitung (Schritte mit Leerzeile trennen)"
+        label={t('Zubereitung (Schritte mit Leerzeile trennen)')}
         multiline
         value={stepText}
         onChangeText={setStepText}
-        placeholder="Kartoffeln schälen und würfeln …"
+        placeholder={t('Kartoffeln schälen und würfeln …')}
       />
       <Input
-        label="Kosten pro Portion in € (optional, für die Wochenkosten)"
+        label={t('Kosten pro Portion in € (optional, für die Wochenkosten)')}
         keyboardType="decimal-pad"
         value={priceText}
         onChangeText={setPriceText}
         placeholder="z. B. 2,50"
       />
-      <Input label="Stichworte (mit Komma)" value={tagText} onChangeText={setTagText} placeholder="schnell, kinder, sommer" />
+      <Input label={t('Stichworte (mit Komma)')} value={tagText} onChangeText={setTagText} placeholder={t('schnell, kinder, sommer')} />
+      <Row style={{ alignItems: 'flex-start' }}>
+        <View style={{ flex: 1 }}>
+          <Input
+            label={t('Quelle')}
+            value={draft.source_name ?? ''}
+            onChangeText={(v) => setDraft({ ...draft, source_name: v || null })}
+            placeholder={t('z. B. Oma, Kochbuch, chefkoch.de')}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Input
+            label={t('Link zum Original')}
+            value={draft.source_url ?? ''}
+            autoCapitalize="none"
+            keyboardType="url"
+            onChangeText={(v) => setDraft({ ...draft, source_url: v.trim() || null })}
+            placeholder="https://…"
+          />
+        </View>
+      </Row>
       <Card>
         <H2
           right={
-            allergenOverride ? <Button small variant="ghost" title="Automatisch" onPress={() => setAllergenOverride(null)} /> : undefined
+            allergenOverride ? (
+              <Button small variant="ghost" title={t('Automatisch')} onPress={() => setAllergenOverride(null)} />
+            ) : undefined
           }>
-          Allergene
+          {t('Allergene')}
         </H2>
         <Muted style={{ fontSize: 13 }}>
           {allergenOverride
-            ? 'Von dir festgelegt. „Automatisch“ erkennt sie wieder aus den Zutaten.'
-            : 'Automatisch aus den Zutaten erkannt. Tippen, um zu korrigieren.'}
+            ? t('Von dir festgelegt. „Automatisch“ erkennt sie wieder aus den Zutaten.')
+            : t('Automatisch aus den Zutaten erkannt. Tippen, um zu korrigieren.')}
         </Muted>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {ALLERGENS.map((a) => (
@@ -247,7 +271,7 @@ export default function NeuesRezept() {
           ))}
         </View>
       </Card>
-      <Button title={id ? 'Änderungen speichern' : 'Gericht speichern'} onPress={save} loading={saving} />
+      <Button title={id ? t('Änderungen speichern') : t('Gericht speichern')} onPress={save} loading={saving} />
     </Screen>
   );
 }

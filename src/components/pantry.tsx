@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { Button, Card, Chip, H2, Input, Muted, Row } from './ui';
+import { t } from '@/lib/i18n';
 
 /** Vorrat bearbeiten: diese Zutaten landen nie automatisch auf der Einkaufsliste. */
 export function PantryCard() {
@@ -18,8 +19,8 @@ export function PantryCard() {
 
   return (
     <Card>
-      <H2>Vorrat</H2>
-      <Muted>Das habt ihr immer im Haus. Es kommt nicht automatisch auf die Einkaufsliste. Tippen zum Entfernen.</Muted>
+      <H2>{t('Vorrat')}</H2>
+      <Muted>{t('Das habt ihr immer im Haus. Es kommt nicht automatisch auf die Einkaufsliste. Tippen zum Entfernen.')}</Muted>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {pantry.map((p) => (
           <Chip key={p} label={`${p} ✕`} onPress={() => save(pantry.filter((x) => x !== p))} />
@@ -27,7 +28,7 @@ export function PantryCard() {
       </View>
       <Row>
         <View style={{ flex: 1 }}>
-          <Input value={text} onChangeText={setText} placeholder="z. B. Reis, Senf, Brühe" />
+          <Input value={text} onChangeText={setText} placeholder={t('z. B. Reis, Senf, Brühe')} />
         </View>
         <Button
           small
@@ -35,8 +36,8 @@ export function PantryCard() {
           onPress={() => {
             const add = text
               .split(',')
-              .map((t) => t.trim().toLowerCase())
-              .filter((t) => t && !pantry.includes(t));
+              .map((x) => x.trim().toLowerCase())
+              .filter((x) => x && !pantry.includes(x));
             if (add.length) save([...pantry, ...add]);
             setText('');
           }}

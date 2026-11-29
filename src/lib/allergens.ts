@@ -1,6 +1,7 @@
 // Die 14 Hauptallergene nach EU-Lebensmittelinformationsverordnung (LMIV).
 // Erkennung aus den Zutaten ist eine Hilfe, keine Garantie: Bei echten Allergien
 // immer die Packungsangaben prüfen.
+import { localizedFields } from './i18n';
 import type { Ingredient } from './types';
 
 export type AllergenKey =
@@ -19,22 +20,25 @@ export type AllergenKey =
   | 'lupinen'
   | 'weichtiere';
 
-export const ALLERGENS: { key: AllergenKey; label: string; short: string; emoji: string; hint: string }[] = [
-  { key: 'gluten', label: 'Gluten', short: 'Gluten', emoji: '🌾', hint: 'Weizen, Dinkel, Roggen, Gerste, Hafer' },
-  { key: 'milch', label: 'Milch / Laktose', short: 'Milch', emoji: '🥛', hint: 'Milch, Sahne, Käse, Butter, Joghurt' },
-  { key: 'ei', label: 'Eier', short: 'Ei', emoji: '🥚', hint: 'Eier, Mayonnaise' },
-  { key: 'nuesse', label: 'Schalenfrüchte (Nüsse)', short: 'Nüsse', emoji: '🌰', hint: 'Haselnuss, Walnuss, Mandel, Cashew' },
-  { key: 'erdnuss', label: 'Erdnüsse', short: 'Erdnuss', emoji: '🥜', hint: 'Erdnüsse, Erdnussbutter' },
-  { key: 'soja', label: 'Soja', short: 'Soja', emoji: '🫘', hint: 'Sojasauce, Tofu, Tempeh' },
-  { key: 'fisch', label: 'Fisch', short: 'Fisch', emoji: '🐟', hint: 'Fisch, Fischsauce' },
-  { key: 'krebstiere', label: 'Krebstiere', short: 'Krebstiere', emoji: '🦐', hint: 'Garnelen, Shrimps, Krabben' },
-  { key: 'weichtiere', label: 'Weichtiere', short: 'Weichtiere', emoji: '🦑', hint: 'Muscheln, Tintenfisch' },
-  { key: 'sellerie', label: 'Sellerie', short: 'Sellerie', emoji: '🥬', hint: 'Sellerie, Suppengrün' },
-  { key: 'senf', label: 'Senf', short: 'Senf', emoji: '🟡', hint: 'Senf' },
-  { key: 'sesam', label: 'Sesam', short: 'Sesam', emoji: '⚪', hint: 'Sesam, Tahin' },
-  { key: 'sulfite', label: 'Sulfite', short: 'Sulfite', emoji: '🍷', hint: 'Wein, Balsamico, Trockenobst' },
-  { key: 'lupinen', label: 'Lupinen', short: 'Lupinen', emoji: '🌼', hint: 'Lupinenmehl' },
-];
+export const ALLERGENS: { key: AllergenKey; label: string; short: string; emoji: string; hint: string }[] = localizedFields(
+  [
+    { key: 'gluten', label: 'Gluten', short: 'Gluten', emoji: '🌾', hint: 'Weizen, Dinkel, Roggen, Gerste, Hafer' },
+    { key: 'milch', label: 'Milch / Laktose', short: 'Milch', emoji: '🥛', hint: 'Milch, Sahne, Käse, Butter, Joghurt' },
+    { key: 'ei', label: 'Eier', short: 'Ei', emoji: '🥚', hint: 'Eier, Mayonnaise' },
+    { key: 'nuesse', label: 'Schalenfrüchte (Nüsse)', short: 'Nüsse', emoji: '🌰', hint: 'Haselnuss, Walnuss, Mandel, Cashew' },
+    { key: 'erdnuss', label: 'Erdnüsse', short: 'Erdnuss', emoji: '🥜', hint: 'Erdnüsse, Erdnussbutter' },
+    { key: 'soja', label: 'Soja', short: 'Soja', emoji: '🫘', hint: 'Sojasauce, Tofu, Tempeh' },
+    { key: 'fisch', label: 'Fisch', short: 'Fisch', emoji: '🐟', hint: 'Fisch, Fischsauce' },
+    { key: 'krebstiere', label: 'Krebstiere', short: 'Krebstiere', emoji: '🦐', hint: 'Garnelen, Shrimps, Krabben' },
+    { key: 'weichtiere', label: 'Weichtiere', short: 'Weichtiere', emoji: '🦑', hint: 'Muscheln, Tintenfisch' },
+    { key: 'sellerie', label: 'Sellerie', short: 'Sellerie', emoji: '🥬', hint: 'Sellerie, Suppengrün' },
+    { key: 'senf', label: 'Senf', short: 'Senf', emoji: '🟡', hint: 'Senf' },
+    { key: 'sesam', label: 'Sesam', short: 'Sesam', emoji: '⚪', hint: 'Sesam, Tahin' },
+    { key: 'sulfite', label: 'Sulfite', short: 'Sulfite', emoji: '🍷', hint: 'Wein, Balsamico, Trockenobst' },
+    { key: 'lupinen', label: 'Lupinen', short: 'Lupinen', emoji: '🌼', hint: 'Lupinenmehl' },
+  ],
+  ['label', 'short', 'hint'],
+);
 
 export const ALLERGEN_BY_KEY = Object.fromEntries(ALLERGENS.map((a) => [a.key, a])) as Record<AllergenKey, (typeof ALLERGENS)[number]>;
 
@@ -261,6 +265,177 @@ const RULES: Record<AllergenKey, { words: string[]; exclude?: string[]; wordStar
   },
   lupinen: { words: ['lupine'] },
 };
+
+// Englische, französische und spanische Begriffe für Rezepte von internationalen Kochseiten.
+const INTL: Partial<Record<AllergenKey, { words: string[]; exclude?: string[] }>> = {
+  gluten: {
+    words: [
+      'wheat',
+      'flour',
+      'barley',
+      'rye',
+      'oats',
+      'breadcrumb',
+      'bread',
+      'noodle',
+      'farine',
+      'blé',
+      'pâte',
+      'pain',
+      'nouilles',
+      'chapelure',
+      'harina',
+      'trigo',
+      'pan rallado',
+      'fideos',
+      'cebada',
+      'centeno',
+      'soy sauce',
+      'sauce soja',
+      'salsa de soja',
+      'beer',
+      'bière',
+      'cerveza',
+    ],
+    exclude: [
+      'gluten-free',
+      'gluten free',
+      'sans gluten',
+      'sin gluten',
+      'rice flour',
+      'corn flour',
+      'cornflour',
+      'almond flour',
+      'coconut flour',
+      'rice noodle',
+      'farine de riz',
+      'harina de maíz',
+      'harina de arroz',
+      'buckwheat',
+      'sarrasin',
+      'trigo sarraceno',
+    ],
+  },
+  milch: {
+    words: [
+      'milk',
+      'cream',
+      'cheese',
+      'butter',
+      'yogurt',
+      'yoghurt',
+      'lait',
+      'crème',
+      'fromage',
+      'beurre',
+      'yaourt',
+      'leche',
+      'queso',
+      'mantequilla',
+      'yogur',
+      'parmigiano',
+      'mozzarella',
+    ],
+    exclude: [
+      'coconut milk',
+      'almond milk',
+      'oat milk',
+      'soy milk',
+      'peanut butter',
+      'cocoa butter',
+      'lait de coco',
+      'leche de coco',
+      'beurre de cacahuète',
+      'cream of tartar',
+      'laitue',
+      'dairy-free',
+      'sans lactose',
+      'sin lactosa',
+      'lactose-free',
+    ],
+  },
+  ei: { exclude: ['eggplant'], words: ['egg', 'eggs', 'oeuf', 'œuf', 'oeufs', 'œufs', 'huevo', 'huevos', 'mayonnaise', 'mayonesa'] },
+  nuesse: {
+    words: [
+      'almond',
+      'hazelnut',
+      'walnut',
+      'cashew',
+      'pistachio',
+      'pecan',
+      'amande',
+      'noisette',
+      'noix',
+      'pistache',
+      'almendra',
+      'avellana',
+      'nuez',
+      'nueces',
+      'anacardo',
+      'pistacho',
+    ],
+    exclude: ['nutmeg', 'coconut', 'noix de coco', 'noix de muscade', 'nuez moscada', 'coco', 'peanut', 'cacahuète', 'cacahuete'],
+  },
+  erdnuss: { words: ['peanut', 'cacahuète', 'cacahuete', 'arachide', 'cacahuete', 'maní'] },
+  soja: { words: ['soy', 'soya', 'soja', 'tofu', 'edamame', 'miso'] },
+  fisch: {
+    words: [
+      'fish',
+      'salmon',
+      'tuna',
+      'cod',
+      'anchov',
+      'sardine',
+      'mackerel',
+      'trout',
+      'poisson',
+      'saumon',
+      'thon',
+      'cabillaud',
+      'anchois',
+      'pescado',
+      'salmón',
+      'atún',
+      'bacalao',
+      'anchoa',
+      'boquerón',
+      'merluza',
+    ],
+  },
+  krebstiere: {
+    words: ['shrimp', 'prawn', 'crab', 'lobster', 'crevette', 'crabe', 'homard', 'gamba', 'langostino', 'cangrejo', 'langosta'],
+  },
+  weichtiere: {
+    words: [
+      'mussel',
+      'clam',
+      'squid',
+      'octopus',
+      'oyster',
+      'moule',
+      'calamar',
+      'poulpe',
+      'huître',
+      'mejillón',
+      'almeja',
+      'pulpo',
+      'ostra',
+      'oyster sauce',
+    ],
+  },
+  sellerie: { words: ['celery', 'céleri', 'apio'] },
+  senf: { words: ['mustard', 'moutarde', 'mostaza'] },
+  sesam: { words: ['sesame', 'sésame', 'sésamo', 'tahini', 'tahina'] },
+  sulfite: {
+    words: ['wine', 'vin ', 'vin,', 'vino', 'vinegar', 'vinaigre balsamique', 'vinagre balsámico', 'raisins secs', 'pasas'],
+    exclude: ['wine vinegar substitute'],
+  },
+  lupinen: { words: ['lupin', 'altramuz'] },
+};
+for (const [k, v] of Object.entries(INTL) as [AllergenKey, { words: string[]; exclude?: string[] }][]) {
+  RULES[k].words.push(...v.words);
+  if (v.exclude) RULES[k].exclude = [...(RULES[k].exclude ?? []), ...v.exclude];
+}
 
 function textOf(ingredients: Pick<Ingredient, 'name'>[] | null | undefined, title = '') {
   return (' ' + [title, ...(ingredients ?? []).map((i) => i.name)].join(' , ') + ' ').toLowerCase();

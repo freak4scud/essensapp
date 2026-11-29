@@ -10,16 +10,20 @@ import type { BalanceRules, BalanceSetting } from '@/lib/types';
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
 import { Button, C, Card, Chip, H2, Input, Muted, Row } from './ui';
+import { LANGS, localizedFields, t, useI18n } from '@/lib/i18n';
 
-const STEPPERS: { key: keyof BalanceRules; label: string; max: number; step?: number; unit?: string }[] = [
-  { key: 'maxMeatTotal', label: 'Fleisch höchstens', max: 7 },
-  { key: 'maxRedMeat', label: 'davon rotes Fleisch höchstens', max: 7 },
-  { key: 'minFish', label: 'Fisch mindestens', max: 7 },
-  { key: 'maxFish', label: 'Fisch höchstens', max: 7 },
-  { key: 'minVeggie', label: 'Vegetarisch/vegan mindestens', max: 7 },
-  { key: 'maxSameCarb', label: 'Gleiche Beilage höchstens', max: 7 },
-  { key: 'maxWeekdayMinutes', label: 'Kochzeit Mo–Fr höchstens', max: 180, step: 15, unit: ' Min.' },
-];
+const STEPPERS: { key: keyof BalanceRules; label: string; max: number; step?: number; unit?: string }[] = localizedFields(
+  [
+    { key: 'maxMeatTotal', label: 'Fleisch höchstens', max: 7 },
+    { key: 'maxRedMeat', label: 'davon rotes Fleisch höchstens', max: 7 },
+    { key: 'minFish', label: 'Fisch mindestens', max: 7 },
+    { key: 'maxFish', label: 'Fisch höchstens', max: 7 },
+    { key: 'minVeggie', label: 'Vegetarisch/vegan mindestens', max: 7 },
+    { key: 'maxSameCarb', label: 'Gleiche Beilage höchstens', max: 7 },
+    { key: 'maxWeekdayMinutes', label: 'Kochzeit Mo–Fr höchstens', max: 180, step: 15, unit: ' Min.' },
+  ],
+  ['label'],
+);
 
 /** Was heißt „ausgewogen“ für diese Familie? Vorlagen oder individuell. */
 export function BalanceCard() {
@@ -29,7 +33,7 @@ export function BalanceCard() {
 
   async function save(next: BalanceSetting) {
     const { error } = await supabase.from('families').update({ balance: next }).eq('id', family!.id);
-    if (error) return Alert.alert('Hoppla', errorText(error));
+    if (error) return Alert.alert(t('Hoppla'), errorText(error));
     await refresh();
   }
 
@@ -46,8 +50,8 @@ export function BalanceCard() {
 
   return (
     <Card>
-      <H2>⚖️ Ausgewogenheit</H2>
-      <Muted>Wie oft Fleisch, Fisch und Vegetarisches pro Woche? Der Zufallsvorschlag hält sich daran (Werte für 7 Abende).</Muted>
+      <H2>{t('⚖️ Ausgewogenheit')}</H2>
+      <Muted>{t('Wie oft Fleisch, Fisch und Vegetarisches pro Woche? Der Zufallsvorschlag hält sich daran (Werte für 7 Abende).')}</Muted>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {BALANCE_PRESETS.map((p) => (
           <Chip
@@ -60,14 +64,18 @@ export function BalanceCard() {
             }}
           />
         ))}
-        <Chip label="✍️ Individuell" active={custom || current.profile === 'individuell'} onPress={() => setCustom(!custom)} />
+        <Chip label={t('✍️ Individuell')} active={custom || current.profile === 'individuell'} onPress={() => setCustom(!custom)} />
       </View>
       {preset && !custom ? <Muted style={{ fontSize: 13 }}>{preset.text}</Muted> : null}
 
       {custom || current.profile === 'individuell' ? (
         <View style={{ gap: 6 }}>
           {current.profile !== 'individuell' && (
-            <Muted style={{ fontSize: 13 }}>Startet mit den Werten von „{preset?.label}“. Jede Änderung speichert sofort.</Muted>
+            <Muted style={{ fontSize: 13 }}>
+              {t('Startet mit den Werten von „')}
+              {preset?.label}
+              {t('“. Jede Änderung speichert sofort.')}
+            </Muted>
           )}
           {STEPPERS.map((st) => {
             const v = current.rules[st.key] as number;
@@ -84,7 +92,7 @@ export function BalanceCard() {
               </Row>
             );
           })}
-          <Muted>Schwerpunkt</Muted>
+          <Muted>{t('Schwerpunkt')}</Muted>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {(Object.keys(FOCUS_LABELS) as BalanceRules['focus'][]).map((f) => (
               <Chip key={f} label={FOCUS_LABELS[f]} active={current.rules.focus === f} onPress={() => setRule('focus', f)} />
@@ -92,7 +100,7 @@ export function BalanceCard() {
           </View>
           <Row style={{ flexWrap: 'wrap' }}>
             <Chip
-              label="Nur vegetarisch/vegan"
+              label={t('Nur vegetarisch/vegan')}
               active={!!current.rules.onlyCategories?.length}
               onPress={() => setRule('onlyCategories', current.rules.onlyCategories?.length ? undefined : ['vegetarisch', 'vegan'])}
             />
@@ -100,7 +108,7 @@ export function BalanceCard() {
         </View>
       ) : null}
 
-      <Muted>Für alle ausschließen (Allergien der Familie)</Muted>
+      <Muted>{t('Für alle ausschließen (Allergien der Familie)')}</Muted>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {ALLERGENS.map((a) => (
           <Chip
@@ -112,7 +120,7 @@ export function BalanceCard() {
         ))}
       </View>
       <Muted style={{ fontSize: 13 }}>
-        Allergien einzelner Personen trägt jede/r im eigenen Profil ein. Auch die werden immer ausgeschlossen.
+        {t('Allergien einzelner Personen trägt jede/r im eigenen Profil ein. Auch die werden immer ausgeschlossen.')}
       </Muted>
     </Card>
   );
@@ -127,14 +135,14 @@ export function MealsCard() {
     const next = enabled.includes(m) ? enabled.filter((x) => x !== m) : MEAL_ORDER.filter((x) => x === m || enabled.includes(x));
     if (!next.length) return;
     const { error } = await supabase.from('families').update({ meals_enabled: next }).eq('id', family!.id);
-    if (error) return Alert.alert('Hoppla', errorText(error));
+    if (error) return Alert.alert(t('Hoppla'), errorText(error));
     await refresh();
   }
 
   return (
     <Card>
-      <H2>Mahlzeiten im Wochenplan</H2>
-      <Muted>Was wollt ihr planen? Der Wochenplan und der Vorschlag zeigen nur diese Mahlzeiten.</Muted>
+      <H2>{t('Mahlzeiten im Wochenplan')}</H2>
+      <Muted>{t('Was wollt ihr planen? Der Wochenplan und der Vorschlag zeigen nur diese Mahlzeiten.')}</Muted>
       <Row style={{ flexWrap: 'wrap' }}>
         {MEAL_ORDER.map((m) => (
           <Chip key={m} label={MEAL_LABELS[m]} active={enabled.includes(m)} onPress={() => toggle(m)} />
@@ -157,8 +165,8 @@ export function StaplesCard() {
 
   return (
     <Card>
-      <H2>Stammartikel</H2>
-      <Muted>Kauft ihr immer wieder. Erscheinen als Schnell-Buttons auf der Einkaufsliste. Tippen zum Entfernen.</Muted>
+      <H2>{t('Stammartikel')}</H2>
+      <Muted>{t('Kauft ihr immer wieder. Erscheinen als Schnell-Buttons auf der Einkaufsliste. Tippen zum Entfernen.')}</Muted>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {staples.map((p) => (
           <Chip key={p} label={`${p} ✕`} onPress={() => save(staples.filter((x) => x !== p))} />
@@ -166,7 +174,7 @@ export function StaplesCard() {
       </View>
       <Row>
         <View style={{ flex: 1 }}>
-          <Input value={text} onChangeText={setText} placeholder="z. B. Kaffee, Toast" />
+          <Input value={text} onChangeText={setText} placeholder={t('z. B. Kaffee, Toast')} />
         </View>
         <Button
           small
@@ -174,8 +182,8 @@ export function StaplesCard() {
           onPress={() => {
             const add = text
               .split(',')
-              .map((t) => t.trim())
-              .filter((t) => t && !staples.includes(t));
+              .map((x) => x.trim())
+              .filter((x) => x && !staples.includes(x));
             if (add.length) save([...staples, ...add]);
             setText('');
           }}
@@ -194,29 +202,32 @@ export function CalendarCard() {
 
   return (
     <Card>
-      <H2>📅 Im Kalender anzeigen</H2>
+      <H2>{t('📅 Im Kalender anzeigen')}</H2>
       <Muted>
-        Abonniert den Wochenplan in eurem Handy-Kalender. Jede Mahlzeit erscheint als Termin mit Erinnerung, wer kocht steht dabei.
-        Änderungen kommen automatisch (je nach Kalender nach 15 Minuten bis einigen Stunden).
+        {t(
+          'Abonniert den Wochenplan in eurem Handy-Kalender. Jede Mahlzeit erscheint als Termin mit Erinnerung, wer kocht steht dabei. Änderungen kommen automatisch (je nach Kalender nach 15 Minuten bis einigen Stunden).',
+        )}
       </Muted>
       <Text selectable style={{ color: C.muted, fontSize: 12 }}>
         {url}
       </Text>
       <Row style={{ flexWrap: 'wrap' }}>
-        <Button small title="Abonnieren (iPhone/Mac)" onPress={() => Linking.openURL(webcal)} />
+        <Button small title={t('Abonnieren (iPhone/Mac)')} onPress={() => Linking.openURL(webcal)} />
         <Button
           small
           variant="secondary"
-          title="Link kopieren"
+          title={t('Link kopieren')}
           onPress={async () => {
             await Clipboard.setStringAsync(url);
-            if (Platform.OS !== 'web') Alert.alert('Kopiert', 'Link ist in der Zwischenablage.');
+            if (Platform.OS !== 'web') Alert.alert(t('Kopiert'), t('Link ist in der Zwischenablage.'));
           }}
         />
-        <Button small variant="secondary" title="Teilen" onPress={() => Share.share({ message: url })} />
+        <Button small variant="secondary" title={t('Teilen')} onPress={() => Share.share({ message: url })} />
       </Row>
       <Muted style={{ fontSize: 13 }}>
-        Google Kalender: am Computer calendar.google.com öffnen, links bei „Weitere Kalender“ auf + und „Per URL“ tippen, Link einfügen.
+        {t(
+          'Google Kalender: am Computer calendar.google.com öffnen, links bei „Weitere Kalender“ auf + und „Per URL“ tippen, Link einfügen.',
+        )}
       </Muted>
     </Card>
   );
@@ -246,7 +257,7 @@ export function BringCard() {
     try {
       await fn();
     } catch (e) {
-      Alert.alert('Bring!', errorText(e));
+      Alert.alert(t('Bring!'), errorText(e));
     } finally {
       setBusy(false);
     }
@@ -281,18 +292,20 @@ export function BringCard() {
 
   return (
     <Card>
-      <H2>🛒 Bring! direkt verbinden</H2>
+      <H2>{t('🛒 Bring! direkt verbinden')}</H2>
       <Muted style={{ fontSize: 13 }}>
-        Experimentell: nutzt die gleiche Schnittstelle wie die Bring!-Web-App, aber keine offizielle. Dein Passwort wird nicht gespeichert,
-        nur die Anmeldung von Bring!. Falls Bring! etwas ändert, geht der normale „An Bring! senden“-Knopf weiterhin.
+        {t(
+          'Experimentell: nutzt die gleiche Schnittstelle wie die Bring!-Web-App, aber keine offizielle. Dein Passwort wird nicht gespeichert, nur die Anmeldung von Bring!. Falls Bring! etwas ändert, geht der normale „An Bring! senden“-Knopf weiterhin.',
+        )}
       </Muted>
       {!status ? (
-        <Muted>Lade…</Muted>
+        <Muted>{t('Lade…')}</Muted>
       ) : status.linked ? (
         <>
           <Text style={{ color: C.text }}>
-            Verbunden mit {status.email}
-            {status.listName ? ` · Liste „${status.listName}“` : ' · noch keine Liste gewählt'}
+            {t('Verbunden mit ')}
+            {status.email}
+            {status.listName ? t(' · Liste „{list}“', { list: status.listName }) : t(' · noch keine Liste gewählt')}
           </Text>
           {lists.length > 0 ? (
             <Row style={{ flexWrap: 'wrap' }}>
@@ -301,17 +314,43 @@ export function BringCard() {
               ))}
             </Row>
           ) : (
-            <Button small variant="secondary" title="Liste wählen" onPress={loadLists} loading={busy} />
+            <Button small variant="secondary" title={t('Liste wählen')} onPress={loadLists} loading={busy} />
           )}
-          <Button small variant="ghost" title="Verbindung trennen" onPress={unlink} />
+          <Button small variant="ghost" title={t('Verbindung trennen')} onPress={unlink} />
         </>
       ) : (
         <>
-          <Input value={email} onChangeText={setEmail} placeholder="Bring!-E-Mail" autoCapitalize="none" keyboardType="email-address" />
-          <Input value={password} onChangeText={setPassword} placeholder="Bring!-Passwort" secureTextEntry />
-          <Button title="Verbinden" onPress={login} loading={busy} disabled={!email || !password} />
+          <Input
+            value={email}
+            onChangeText={setEmail}
+            placeholder={t('Bring!-E-Mail')}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+          <Input value={password} onChangeText={setPassword} placeholder={t('Bring!-Passwort')} secureTextEntry />
+          <Button title={t('Verbinden')} onPress={login} loading={busy} disabled={!email || !password} />
         </>
       )}
+    </Card>
+  );
+}
+
+/** Sprache der App wählen. compact: nur die Auswahl, ohne Karte (für die Anmeldung). */
+export function LanguageCard({ compact }: { compact?: boolean }) {
+  const { lang, setLang } = useI18n();
+  const chips = (
+    <Row style={{ flexWrap: 'wrap', gap: 8, justifyContent: compact ? 'center' : 'flex-start' }}>
+      {LANGS.map((l) => (
+        <Chip key={l.key} label={`${l.flag} ${l.label}`} active={l.key === lang} onPress={() => setLang(l.key)} />
+      ))}
+    </Row>
+  );
+  if (compact) return chips;
+  return (
+    <Card>
+      <H2>🌍 {t('Sprache')}</H2>
+      <Muted>{t('Gilt für dieses Gerät.')}</Muted>
+      {chips}
     </Card>
   );
 }

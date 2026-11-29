@@ -23,6 +23,7 @@ import {
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
 import type { PlanEntry, Recipe } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 const key = (s: Slot) => `${s.day}|${s.meal}`;
 
@@ -50,7 +51,7 @@ export default function Vorschlag() {
       ]);
       setInput(base);
       setPlanned((week.data ?? []) as PlanEntry[]);
-    })().catch((e) => Alert.alert('Hoppla', errorText(e)));
+    })().catch((e) => Alert.alert(t('Hoppla'), errorText(e)));
   }, [familyId, days, members, memberName, reloadKey]);
 
   const recipesById = useMemo(() => new Map((input?.recipes ?? []).map((r) => [r.id, r])), [input]);
@@ -123,7 +124,7 @@ export default function Vorschlag() {
         );
     }
     setSaving(false);
-    if (error) return Alert.alert('Hoppla', errorText(error));
+    if (error) return Alert.alert(t('Hoppla'), errorText(error));
     recordFeedback(
       rows.map((r) => r.recipe_id),
       'accepted',
@@ -137,11 +138,13 @@ export default function Vorschlag() {
       <Screen>
         <Empty
           emoji="📖"
-          text="Für einen Wochenvorschlag braucht die App ein paar Rezepte. Importiere ein paar Lieblingsgerichte oder hol dir Inspiration."
+          text={t(
+            'Für einen Wochenvorschlag braucht die App ein paar Rezepte. Importiere ein paar Lieblingsgerichte oder nutze die Rezeptsuche.',
+          )}
           action={
             <>
               <StarterPackButton onDone={() => setReloadKey((k) => k + 1)} />
-              <Button variant="secondary" title="💡 Inspiration holen" onPress={() => router.replace('/entdecken')} />
+              <Button variant="secondary" title={t('💡 Zur Rezeptsuche')} onPress={() => router.replace('/entdecken')} />
             </>
           }
         />
@@ -164,14 +167,24 @@ export default function Vorschlag() {
   return (
     <Screen>
       <Muted>
-        Woche ab {formatDayMonth(days[0])}. Profil: {preset ? `${preset.emoji} ${preset.label}` : '✍️ Individuell'} (pro 7 Hauptmahlzeiten
-        höchstens {bal.rules.maxRedMeat}× rotes Fleisch, {bal.rules.maxMeatTotal}× Fleisch gesamt, {bal.rules.minFish}–{bal.rules.maxFish}×
-        Fisch, mindestens {bal.rules.minVeggie}× vegetarisch
-        {bal.excludeAllergens.length
-          ? `, ohne ${bal.excludeAllergens.map((k) => ALLERGEN_BY_KEY[k as AllergenKey]?.short ?? k).join(', ')}`
-          : ''}
-        ). Berücksichtigt werden außerdem eure Sterne, was ihr übernehmt oder wegwürfelt, Wünsche, Abneigungen und Allergien. Ändern unter
-        Familie → Ausgewogenheit.
+        {t(
+          'Woche ab {day}. Profil: {profile} (pro 7 Hauptmahlzeiten höchstens {red}× rotes Fleisch, {meat}× Fleisch gesamt, {fishMin}–{fishMax}× Fisch, mindestens {veg}× vegetarisch{allergens}).',
+          {
+            day: formatDayMonth(days[0]),
+            profile: preset ? `${preset.emoji} ${preset.label}` : t('✍️ Individuell'),
+            red: bal.rules.maxRedMeat,
+            meat: bal.rules.maxMeatTotal,
+            fishMin: bal.rules.minFish,
+            fishMax: bal.rules.maxFish,
+            veg: bal.rules.minVeggie,
+            allergens: bal.excludeAllergens.length
+              ? t(', ohne {list}', { list: bal.excludeAllergens.map((k) => ALLERGEN_BY_KEY[k as AllergenKey]?.short ?? k).join(', ') })
+              : '',
+          },
+        )}{' '}
+        {t(
+          'Berücksichtigt werden außerdem eure Sterne, was ihr übernehmt oder wegwürfelt, Wünsche, Abneigungen und Allergien. Ändern unter Familie → Ausgewogenheit.',
+        )}
       </Muted>
       <Row style={{ flexWrap: 'wrap' }}>
         {MEAL_ORDER.map((m) => (
@@ -180,13 +193,13 @@ export default function Vorschlag() {
       </Row>
       {planned.length > 0 && (
         <Row style={{ justifyContent: 'space-between' }}>
-          <Text style={{ color: C.text, flex: 1 }}>Schon geplante Mahlzeiten auch neu vorschlagen</Text>
+          <Text style={{ color: C.text, flex: 1 }}>{t('Schon geplante Mahlzeiten auch neu vorschlagen')}</Text>
           <Switch value={fillAll} onValueChange={setFillAll} trackColor={{ true: C.primary }} />
         </Row>
       )}
 
       {slots.length === 0 ? (
-        <Empty emoji="✅" text="Alle Mahlzeiten dieser Woche sind schon geplant." />
+        <Empty emoji="✅" text={t('Alle Mahlzeiten dieser Woche sind schon geplant.')} />
       ) : (
         days
           .filter((d) => suggestions.some((s) => s.day === d))
@@ -204,7 +217,7 @@ export default function Vorschlag() {
                     ) : null}
                     {s.recipe ? (
                       <>
-                        <RecipeThumb uri={s.recipe.image_url} emoji={CATEGORY_STYLE[s.recipe.category].emoji} size={44} />
+                        <RecipeThumb uri={s.recipe.image_url} category={s.recipe.category} size={44} />
                         <View style={{ flex: 1, gap: 2 }}>
                           <Text style={{ fontWeight: '600', color: C.text }} numberOfLines={2}>
                             {s.recipe.title}
@@ -227,24 +240,30 @@ export default function Vorschlag() {
 
       {suggestions.length > 0 && (
         <Card>
-          <H2>Bilanz (Mittag + Abend)</H2>
+          <H2>{t('Bilanz (Mittag + Abend)')}</H2>
           <Muted>
             🥩 {balance.counts.redMeat} · 🍗 {balance.counts.meat - balance.counts.redMeat} · 🐟 {balance.counts.fish} · 🥕{' '}
             {balance.counts.veg}
           </Muted>
           {balance.tips.length ? (
-            balance.tips.map((t) => <Text key={t}>• {t}</Text>)
+            balance.tips.map((tip) => <Text key={tip}>• {tip}</Text>)
           ) : (
-            <Text style={{ color: C.green }}>Ausgewogene Woche 👍</Text>
+            <Text style={{ color: C.green }}>{t('Ausgewogene Woche 👍')}</Text>
           )}
         </Card>
       )}
 
       <Row>
-        <Button style={{ flex: 1 }} variant="secondary" title="Alles neu würfeln" onPress={generate} />
-        <Button style={{ flex: 1 }} title="Übernehmen" onPress={accept} loading={saving} disabled={!suggestions.some((s) => s.recipe)} />
+        <Button style={{ flex: 1 }} variant="secondary" title={t('Alles neu würfeln')} onPress={generate} />
+        <Button
+          style={{ flex: 1 }}
+          title={t('Übernehmen')}
+          onPress={accept}
+          loading={saving}
+          disabled={!suggestions.some((s) => s.recipe)}
+        />
       </Row>
-      <Button variant="ghost" title="💡 Neue Rezepte entdecken" onPress={() => router.push('/entdecken')} />
+      <Button variant="ghost" title={t('💡 Rezeptsuche')} onPress={() => router.push('/entdecken')} />
     </Screen>
   );
 }

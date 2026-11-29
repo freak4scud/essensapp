@@ -11,6 +11,7 @@ import { fitsMeal, MEAL_LABELS, MEAL_ORDER, MEAL_SHORT, suggestWeek, weekBalance
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
 import type { PlanEntry, Rating, Recipe } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 type Poll = { id: string; day: string; meal: Meal; recipe_ids: string[]; closed: boolean };
 type Template = { id: string; name: string; entries: { weekday: number; meal: Meal; recipe_id: string | null; title: string }[] };
@@ -76,7 +77,7 @@ export default function Woche() {
   if (data) {
     for (const e of data.entries.filter((x) => x.day === today && x.cook_id === userId)) {
       reminders.push({
-        text: `👩‍🍳 Du kochst heute (${MEAL_LABELS[e.meal as Meal]}): ${e.title}`,
+        text: t('👩‍🍳 Du kochst heute ({meal}): {title}', { meal: MEAL_LABELS[e.meal as Meal], title: e.title }),
         action: e.recipe_id ? () => router.push(`/kochmodus/${e.recipe_id}`) : undefined,
         actionLabel: 'Kochmodus',
       });
@@ -84,7 +85,7 @@ export default function Woche() {
     for (const e of data.entries.filter((x) => x.day === yesterday && x.recipe_id && x.meal !== 'fruehstueck')) {
       if (!data.myRatings.some((r) => r.recipe_id === e.recipe_id))
         reminders.push({
-          text: `⭐ Wie war gestern „${e.title}“?`,
+          text: t('★ Wie war gestern „{title}“?', { title: e.title }),
           action: () => router.push(`/rezept/${e.recipe_id}`),
           actionLabel: 'Bewerten',
         });
@@ -92,13 +93,13 @@ export default function Woche() {
     const wd = new Date().getDay();
     if ((wd === 0 || wd >= 5) && data.nextWeekCount === 0)
       reminders.push({
-        text: '📅 Für nächste Woche ist noch nichts geplant.',
+        text: t('📅 Für nächste Woche ist noch nichts geplant.'),
         action: () => router.push({ pathname: '/vorschlag', params: { week: toISODate(addDays(startOfWeek(new Date()), 7)) } }),
         actionLabel: 'Vorschlagen',
       });
     for (const p of data.polls)
       reminders.push({
-        text: `🗳 Abstimmung für ${formatDayMonth(p.day)} läuft`,
+        text: t('🗳 Abstimmung für {day} läuft', { day: formatDayMonth(p.day) }),
         action: () => router.push(`/abstimmung/${p.id}`),
         actionLabel: 'Abstimmen',
       });
@@ -111,12 +112,12 @@ export default function Woche() {
         day,
         meal,
         recipe_id: recipe?.id ?? null,
-        title: recipe?.title ?? title ?? 'Gericht',
+        title: recipe?.title ?? title ?? t('Gericht'),
         servings: Math.max(members.length, 2),
       },
       { onConflict: 'family_id,day,meal' },
     );
-    if (error) Alert.alert('Hoppla', errorText(error));
+    if (error) Alert.alert(t('Hoppla'), errorText(error));
     if (recipe) await supabase.from('wishes').update({ fulfilled: true }).eq('family_id', familyId).eq('recipe_id', recipe.id);
     reload();
   }
@@ -129,7 +130,8 @@ export default function Woche() {
         const [s] = suggestWeek({ ...input, slots: [{ day, meal }], alreadyPlanned: mainPlanned, exclude: options.map((r) => r.id) });
         if (s.recipe) options.push(s.recipe);
       }
-      if (options.length < 2) return Alert.alert('Zu wenige Rezepte', 'Für eine Abstimmung braucht es mindestens 2 passende Rezepte.');
+      if (options.length < 2)
+        return Alert.alert(t('Zu wenige Rezepte'), t('Für eine Abstimmung braucht es mindestens 2 passende Rezepte.'));
       const { data: poll, error } = await supabase
         .from('polls')
         .insert({ family_id: familyId, day, meal, recipe_ids: options.map((r) => r.id) })
@@ -138,7 +140,7 @@ export default function Woche() {
       if (error) throw error;
       router.push(`/abstimmung/${poll.id}`);
     } catch (e) {
-      Alert.alert('Hoppla', errorText(e));
+      Alert.alert(t('Hoppla'), errorText(e));
     }
   }
 
@@ -148,8 +150,8 @@ export default function Woche() {
     setMenu({
       title: `${WEEKDAYS[days.indexOf(day)]}, ${MEAL_LABELS[meal]}`,
       options: [
-        { label: '📖 Gericht auswählen', onPress: () => setPicker({ day, meal }) },
-        { label: '🗳 Familie abstimmen lassen (3 Vorschläge)', onPress: () => startPoll(day, meal) },
+        { label: t('📖 Gericht auswählen'), onPress: () => setPicker({ day, meal }) },
+        { label: t('🗳 Familie abstimmen lassen (3 Vorschläge)'), onPress: () => startPoll(day, meal) },
       ],
     });
   }
@@ -157,13 +159,13 @@ export default function Woche() {
   function openMenu(entry: PlanEntry) {
     const meal = entry.meal as Meal;
     const options: SheetOption[] = [];
-    if (entry.recipe_id) options.push({ label: '📖 Rezept ansehen', onPress: () => router.push(`/rezept/${entry.recipe_id}`) });
-    options.push({ label: '🔁 Anderes Gericht', onPress: () => setPicker({ day: entry.day, meal }) });
+    if (entry.recipe_id) options.push({ label: t('📖 Rezept ansehen'), onPress: () => router.push(`/rezept/${entry.recipe_id}`) });
+    options.push({ label: t('🔁 Anderes Gericht'), onPress: () => setPicker({ day: entry.day, meal }) });
     options.push({
-      label: '👩‍🍳 Wer kocht?',
+      label: t('👩‍🍳 Wer kocht?'),
       onPress: () =>
         setMenu({
-          title: 'Wer kocht?',
+          title: t('Wer kocht?'),
           options: [
             ...members.map((m) => ({
               label: `${m.avatar_emoji} ${m.display_name}`,
@@ -173,7 +175,7 @@ export default function Woche() {
               },
             })),
             {
-              label: 'Niemand festgelegt',
+              label: t('Niemand festgelegt'),
               onPress: async () => {
                 await supabase.from('meal_plan_entries').update({ cook_id: null }).eq('id', entry.id);
                 reload();
@@ -183,7 +185,7 @@ export default function Woche() {
         }),
     });
     options.push({
-      label: '🗑 Entfernen',
+      label: t('🗑 Entfernen'),
       danger: true,
       onPress: async () => {
         await supabase.from('meal_plan_entries').delete().eq('id', entry.id);
@@ -198,17 +200,17 @@ export default function Woche() {
       .filter((e) => e.recipe_id && e.day >= today)
       .map((e) => ({ recipe: recipesById.get(e.recipe_id!)!, servings: e.servings }))
       .filter((x) => x.recipe);
-    if (!items.length) return Alert.alert('Nichts zu tun', 'In dieser Woche sind ab heute keine Rezepte geplant.');
+    if (!items.length) return Alert.alert(t('Nichts zu tun'), t('In dieser Woche sind ab heute keine Rezepte geplant.'));
     setBusy(true);
     try {
       const n = await addRecipesToShopping(familyId, items, family!.pantry);
       Alert.alert(
-        'Auf der Einkaufsliste',
-        `${n} Zutaten aus ${items.length} Rezepten hinzugefügt. Was ihr laut Vorrat im Haus habt, habe ich weggelassen.`,
-        [{ text: 'OK' }, { text: 'Zur Liste', onPress: () => router.push('/einkauf') }],
+        t('Auf der Einkaufsliste'),
+        t('{n} Zutaten aus {r} Rezepten hinzugefügt. Was ihr laut Vorrat im Haus habt, habe ich weggelassen.', { n, r: items.length }),
+        [{ text: t('OK') }, { text: t('Zur Liste'), onPress: () => router.push('/einkauf') }],
       );
     } catch (e) {
-      Alert.alert('Hoppla', errorText(e));
+      Alert.alert(t('Hoppla'), errorText(e));
     } finally {
       setBusy(false);
     }
@@ -217,10 +219,10 @@ export default function Woche() {
   function templatesMenu() {
     const options: SheetOption[] = [
       {
-        label: '💾 Diese Woche als Vorlage speichern',
+        label: t('💾 Diese Woche als Vorlage speichern'),
         onPress: async () => {
-          if (!weekEntries.length) return Alert.alert('Leere Woche', 'Plane zuerst ein paar Gerichte.');
-          const name = `Woche ${weekLabel(monday).split(' –')[0]}`;
+          if (!weekEntries.length) return Alert.alert(t('Leere Woche'), t('Plane zuerst ein paar Gerichte.'));
+          const name = t('Woche {date}', { date: weekLabel(monday).split(' –')[0] });
           const entries = weekEntries.map((e) => ({
             weekday: days.indexOf(e.day),
             meal: e.meal,
@@ -228,20 +230,20 @@ export default function Woche() {
             title: e.title,
           }));
           const { error } = await supabase.from('week_templates').insert({ family_id: familyId, name, entries });
-          if (error) return Alert.alert('Hoppla', errorText(error));
-          Alert.alert('Gespeichert', `„${name}“ kannst du später mit einem Tipp wieder einplanen.`);
+          if (error) return Alert.alert(t('Hoppla'), errorText(error));
+          Alert.alert(t('Gespeichert'), t('„{name}“ kannst du später mit einem Tipp wieder einplanen.', { name }));
           reload();
         },
       },
-      ...(data?.templates ?? []).map((t) => ({
-        label: `📋 ${t.name} einfügen (${t.entries.length} Gerichte)`,
+      ...(data?.templates ?? []).map((tpl) => ({
+        label: t('📋 {name} einfügen ({n} Gerichte)', { name: tpl.name, n: tpl.entries.length }),
         onPress: () =>
-          Alert.alert('Vorlage einfügen?', 'Schon geplante Mahlzeiten an denselben Tagen werden ersetzt.', [
-            { text: 'Abbrechen', style: 'cancel' },
+          Alert.alert(t('Vorlage einfügen?'), t('Schon geplante Mahlzeiten an denselben Tagen werden ersetzt.'), [
+            { text: t('Abbrechen'), style: 'cancel' },
             {
-              text: 'Einfügen',
+              text: t('Einfügen'),
               onPress: async () => {
-                const rows = t.entries.map((e) => ({
+                const rows = tpl.entries.map((e) => ({
                   family_id: familyId,
                   day: days[e.weekday],
                   meal: e.meal,
@@ -250,39 +252,39 @@ export default function Woche() {
                   servings: Math.max(members.length, 2),
                 }));
                 const { error } = await supabase.from('meal_plan_entries').upsert(rows, { onConflict: 'family_id,day,meal' });
-                if (error) Alert.alert('Hoppla', errorText(error));
+                if (error) Alert.alert(t('Hoppla'), errorText(error));
                 reload();
               },
             },
           ]),
       })),
-      ...(data?.templates ?? []).map((t) => ({
-        label: `🗑 Vorlage „${t.name}“ löschen`,
+      ...(data?.templates ?? []).map((tpl) => ({
+        label: t('🗑 Vorlage „{name}“ löschen', { name: tpl.name }),
         danger: true,
         onPress: async () => {
-          await supabase.from('week_templates').delete().eq('id', t.id);
+          await supabase.from('week_templates').delete().eq('id', tpl.id);
           reload();
         },
       })),
     ];
-    setMenu({ title: 'Wochenvorlagen', options });
+    setMenu({ title: t('Wochenvorlagen'), options });
   }
 
   return (
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Button small variant="ghost" title="‹ Vorher" onPress={() => setMonday(addDays(monday, -7))} />
+        <Button small variant="ghost" title={t('‹ Vorher')} onPress={() => setMonday(addDays(monday, -7))} />
         <Pressable onPress={() => setMonday(startOfWeek(new Date()))}>
           <Text style={{ fontWeight: '700', color: C.text }}>{weekLabel(monday)}</Text>
         </Pressable>
-        <Button small variant="ghost" title="Nächste ›" onPress={() => setMonday(addDays(monday, 7))} />
+        <Button small variant="ghost" title={t('Nächste ›')} onPress={() => setMonday(addDays(monday, 7))} />
       </Row>
 
       {reminders.map((r) => (
         <Card key={r.text} style={{ backgroundColor: C.primarySoft, borderColor: C.primarySoft }}>
           <Row>
             <Text style={{ flex: 1, color: C.text }}>{r.text}</Text>
-            {r.action ? <Button small title={r.actionLabel ?? 'Öffnen'} onPress={r.action} /> : null}
+            {r.action ? <Button small title={r.actionLabel ?? t('Öffnen')} onPress={r.action} /> : null}
           </Row>
         </Card>
       ))}
@@ -290,10 +292,10 @@ export default function Woche() {
       <Row>
         <Button
           style={{ flex: 1 }}
-          title="✨ Vorschlagen"
+          title={t('✨ Vorschlagen')}
           onPress={() => router.push({ pathname: '/vorschlag', params: { week: days[0] } })}
         />
-        <Button style={{ flex: 1 }} variant="secondary" title="🛒 Einkaufen" onPress={shopWeek} loading={busy} />
+        <Button style={{ flex: 1 }} variant="secondary" title={t('🛒 Einkaufen')} onPress={shopWeek} loading={busy} />
         <Button variant="secondary" title="📋" onPress={templatesMenu} />
       </Row>
 
@@ -309,7 +311,7 @@ export default function Woche() {
                 <Text style={{ color: C.muted, fontWeight: '400' }}>
                   {fromISODate(day).getDate()}.{fromISODate(day).getMonth() + 1}.
                 </Text>
-                {isToday ? '  · heute' : ''}
+                {isToday ? t('  · heute') : ''}
               </Text>
               {meals.map((meal) => {
                 const entry = entryOf(day, meal);
@@ -329,26 +331,22 @@ export default function Woche() {
                     {meals.length > 1 ? <Text style={{ width: 78, color: C.muted, fontSize: 13 }}>{MEAL_SHORT[meal]}</Text> : null}
                     {entry ? (
                       <>
-                        <RecipeThumb
-                          uri={recipe?.image_url}
-                          emoji={recipe ? CATEGORY_STYLE[recipe.category].emoji : '🍽️'}
-                          size={meals.length > 1 ? 36 : 48}
-                        />
+                        <RecipeThumb uri={recipe?.image_url} category={recipe?.category} size={meals.length > 1 ? 36 : 48} />
                         <View style={{ flex: 1 }}>
                           <Text style={{ fontWeight: '600', color: C.text }} numberOfLines={2}>
                             {entry.title}
                           </Text>
                           <Muted style={{ fontSize: 13 }}>
-                            {recipe ? CATEGORY_STYLE[recipe.category].label : 'ohne Rezept'}
-                            {recipe?.total_minutes ? ` · ${recipe.total_minutes} Min.` : ''}
+                            {recipe ? CATEGORY_STYLE[recipe.category].label : t('ohne Rezept')}
+                            {recipe?.total_minutes ? ' · ' + t('{n} Min.', { n: recipe.total_minutes }) : ''}
                             {entry.cook_id ? ` · 👩‍🍳 ${memberName(entry.cook_id)}` : ''}
                           </Muted>
                         </View>
                       </>
                     ) : poll ? (
-                      <Text style={{ flex: 1, color: C.primary }}>🗳 Abstimmung läuft …</Text>
+                      <Text style={{ flex: 1, color: C.primary }}>{t('🗳 Abstimmung läuft …')}</Text>
                     ) : (
-                      <Muted style={{ flex: 1 }}>+ eintragen</Muted>
+                      <Muted style={{ flex: 1 }}>{t('+ eintragen')}</Muted>
                     )}
                   </Pressable>
                 );
@@ -360,29 +358,37 @@ export default function Woche() {
 
       {weekEntries.length > 0 && (
         <Card>
-          <H2>Ausgewogenheit</H2>
+          <H2>{t('Ausgewogenheit')}</H2>
           <Muted>
             🥩 {balance.counts.redMeat} · 🍗 {balance.counts.meat - balance.counts.redMeat} · 🐟 {balance.counts.fish} · 🥕{' '}
             {balance.counts.veg}
           </Muted>
           {balance.tips.length ? (
-            balance.tips.map((t) => (
-              <Text key={t} style={{ color: C.text }}>
-                • {t}
+            balance.tips.map((tip) => (
+              <Text key={tip} style={{ color: C.text }}>
+                • {tip}
               </Text>
             ))
           ) : (
-            <Text style={{ color: C.green }}>Gute Mischung diese Woche 👍</Text>
+            <Text style={{ color: C.green }}>{t('Gute Mischung diese Woche 👍')}</Text>
           )}
           {stats.avgKcal ? (
             <Muted>
-              Ø {stats.avgKcal} kcal und {stats.avgProtein} g Eiweiß pro Portion ({stats.withNutrition} von {stats.total} Gerichten mit
-              Nährwerten)
+              {t('Ø {kcal} kcal und {protein} g Eiweiß pro Portion ({n} von {total} Gerichten mit Nährwerten)', {
+                kcal: stats.avgKcal,
+                protein: stats.avgProtein,
+                n: stats.withNutrition,
+                total: stats.total,
+              })}
             </Muted>
           ) : null}
           {stats.cost != null ? (
             <Muted>
-              💶 ca. {stats.cost.toFixed(2).replace('.', ',')} € für {stats.withCost} von {stats.total} Gerichten
+              {t('💶 ca. {cost} € für {n} von {total} Gerichten', {
+                cost: stats.cost.toFixed(2).replace('.', ','),
+                n: stats.withCost,
+                total: stats.total,
+              })}
             </Muted>
           ) : null}
         </Card>
@@ -403,10 +409,10 @@ export default function Woche() {
           setPicker(null);
           setEntry(p.day, p.meal, r);
         }}
-        onFreeText={(t) => {
+        onFreeText={(txt) => {
           const p = picker!;
           setPicker(null);
-          setEntry(p.day, p.meal, null, t);
+          setEntry(p.day, p.meal, null, txt);
         }}
       />
       <ActionSheet visible={!!menu} title={menu?.title} options={menu?.options ?? []} onClose={() => setMenu(null)} />

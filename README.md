@@ -24,7 +24,9 @@ Technik: **Expo / React Native** (TypeScript, Expo Router) und **Supabase** (Anm
 | **Kalender** | Wochenplan als Kalender-Abo (Google, Apple, Outlook) mit Erinnerung und wer kocht |
 | **Kochmodus** | Zutaten abhaken, Schritt für Schritt in großer Schrift, Bildschirm bleibt an |
 | **Wünsche** | Jede:r wünscht sich frei oder ein Rezept, andere stimmen mit 👍 zu, Wünsche werden beim Einplanen automatisch als erfüllt markiert |
-| **Inspiration** | Durchsucht Chefkoch und EatSmarter (Lecker und Kitchen Stories sind vorbereitet, liefern aber derzeit keine Treffer), „Überrasch mich“, saisonale Vorschläge je Monat, „Reste verwerten“ (Rezepte zu vorhandenen Zutaten), direkt speichern oder wünschen |
+| **Rezeptsuche** | Durchsucht deutsche und internationale Kochseiten: Chefkoch, EatSmarter, Lecker (DE), BBC Good Food, BBC Food, RecipeTin Eats (EN), Marmiton, 750g, Cuisine AZ (FR), Recetas/elperiodico, Cookpad (ES), GialloZafferano (IT). Filter „Alle Seiten / Deutschsprachig / International / Eigene Seiten“, **Suche nach 18 Länderküchen** (Italien, Frankreich, Spanien, Griechenland, Türkei, Deutschland, Österreich, Ungarn, Mexiko, USA, Indien, Thailand, China, Japan, Korea, Vietnam, Marokko, Orient; der Suchbegriff wird je Seite in deren Sprache übersetzt), Treffer nach Relevanz sortiert und über die Seiten gemischt, „Überrasch mich“, saisonale Vorschläge je Monat, „Reste verwerten“. **Eigene Webseiten:** Lieblingsblog per Adresse hinzufügen, die App prüft die Seite (eigene Suche oder Startseite) und durchsucht sie ab dann bei jeder Rezeptsuche mit (`recipe_sites`). Seiten, von denen ein Rezept per Link importiert wird, kommen automatisch dazu. Die **Quelle** steht an jedem Treffer und im Rezept (antippen öffnet das Original) |
+| **Sprachen** | Deutsch, Englisch, Spanisch, Französisch. Auswahl unter Familie → Sprache oder bei der Anmeldung, gilt je Gerät (Standard: Sprache des Geräts). Der deutsche Text ist der Schlüssel, Übersetzungen in `src/i18n/{en,es,fr}.json`, Funktion `t()` in `src/lib/i18n.tsx`. Neue Texte: in `t('…')` schreiben und in den drei JSON-Dateien ergänzen, fehlt eine Übersetzung, erscheint Deutsch |
+| **Design** | Ruhiges Pastell Blau-Grau (Farben in `src/components/ui.tsx`, `C`), Linien-Icons (MaterialCommunityIcons) statt Emojis in Knöpfen, Überschriften und Tab-Leiste, neues App-Symbol |
 | **Einkaufsliste** | Nach Supermarkt-Abteilungen sortiert, gleiche Zutaten werden zusammengerechnet, was im **Vorrat** steht (im Tab Familie bearbeitbar) wird weggelassen, Abhaken in Echtzeit für alle, **Stammartikel** als Schnell-Buttons, funktioniert **offline** im Supermarkt (Haken werden nachgeholt), **Direkt in Bring!** (verbundenes Konto), **An Bring! senden** (Link) oder als Text teilen |
 
 ---
@@ -46,7 +48,7 @@ Im Browser testen: `npx expo start --web`.
 ### Erste Schritte in der App
 1. Registrieren (Name, E-Mail, Passwort).
 2. Familie anlegen und den Einladungscode an die Familie schicken (Tab „Familie“ → „Familienmitglied einladen“).
-3. Ein paar Lieblingsrezepte per Link importieren (Tab „Rezepte“ → „+ Rezept“) oder unter „Inspiration“ speichern.
+3. Ein paar Lieblingsrezepte per Link importieren (Tab „Rezepte“ → „+ Rezept“) oder unter „Rezeptsuche“ speichern.
 4. Im Tab „Woche“ auf „✨ Woche vorschlagen“ tippen, übernehmen, dann „🛒 Einkaufen“.
 
 ### Wichtige Supabase-Einstellung (einmalig, 1 Minute)
@@ -86,21 +88,24 @@ src/app/                 Bildschirme (Expo Router, jede Datei = ein Screen)
   kochmodus/[id].tsx     Schritt-für-Schritt-Kochen
   vorschlag.tsx          Wochenvorschlag
   abstimmung/[id].tsx    Kinder-Abstimmung
-  entdecken.tsx          Inspiration von Kochseiten
+  entdecken.tsx          Rezeptsuche (international, Länder, eigene Webseiten)
   login.tsx, familie-einrichten.tsx, profil.tsx
 src/lib/
   planner.ts             Logik für ausgewogene Wochenvorschläge
   api.ts                 Datenzugriff, Einkaufsliste, Bring!-Export
   session.tsx            Anmeldung, Familie, Mitglieder
   offline.ts             Offline-Zwischenspeicher der Einkaufsliste
+  i18n.tsx               Mehrsprachigkeit (t(), Sprachwahl)
+src/i18n/                Übersetzungen en/es/fr
 scripts/build-web.mjs    Baut die Web-App (PWA) nach dist/
 public/                  Manifest, Icons, Service Worker, Netlify-Regeln
 supabase/
   migrations/            Datenbankschema inkl. Zugriffsregeln (RLS)
-  functions/import-recipe  Rezept-Import und Inspiration (liest schema.org/Recipe)
+  functions/import-recipe  Rezept-Import, Rezeptsuche über alle Seiten, Prüfen eigener Webseiten (liest schema.org/Recipe)
   functions/bring-export   Liefert den Listen-Schnappschuss für Bring!
   functions/bring-sync     Bring! direkt verbinden (experimentell)
   functions/kalender       Kalender-Abo (.ics) des Wochenplans
+  functions/_shared/countries.ts  Länderküchen mit Suchbegriffen je Sprache
   functions/_shared/food.ts  Zutaten-Parser, Kategorien, Supermarkt-Abteilungen (von App und Server genutzt)
 docs/IDEEN.md            Vergleich mit anderen Apps und nächste Ideen
 ```

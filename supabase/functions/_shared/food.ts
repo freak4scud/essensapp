@@ -213,6 +213,95 @@ const ANIMAL = [
   'gelatine',
 ];
 
+// Begriffe aus englischen, französischen, spanischen und italienischen Rezepten
+FISH.push(
+  'salmon',
+  'tuna',
+  ' cod',
+  'prawn',
+  'squid',
+  'anchov',
+  'mackerel',
+  'trout',
+  'seafood',
+  'poisson',
+  'saumon',
+  'thon',
+  'cabillaud',
+  'crevette',
+  'moule',
+  'pescado',
+  'salmón',
+  'atún',
+  'bacalao',
+  'gamba',
+  'langostino',
+  'mejill',
+  'merluza',
+  'pesce',
+  'salmone',
+  'tonno',
+  'merluzzo',
+  'gamberi',
+  'cozze',
+  'vongole',
+);
+POULTRY.push('turkey', 'duck', 'poulet', 'volaille', 'dinde', 'canard', 'pollo', 'pavo', 'pato', 'tacchino', 'anatra');
+MEAT.push(
+  'beef',
+  'pork',
+  'lamb',
+  'mince',
+  'sausage',
+  'ham ',
+  'veal',
+  'boeuf',
+  'bœuf',
+  'porc',
+  'agneau',
+  'jambon',
+  'saucisse',
+  'lardons',
+  'veau',
+  'viande',
+  'carne',
+  'cerdo',
+  'ternera',
+  'cordero',
+  'jamón',
+  'chorizo',
+  'manzo',
+  'maiale',
+  'agnello',
+  'salsiccia',
+  'guanciale',
+  'vitello',
+);
+ANIMAL.push(
+  'milk',
+  'cream',
+  'cheese',
+  'egg',
+  'yogurt',
+  'yoghurt',
+  'honey',
+  'lait',
+  'fromage',
+  'beurre',
+  'oeuf',
+  'œuf',
+  'leche',
+  'queso',
+  'mantequilla',
+  'huevo',
+  'latte',
+  'formaggio',
+  'burro',
+  'uova',
+  'uovo',
+  'panna',
+);
+
 /** Grobe Einordnung eines Rezepts anhand von Titel und Zutaten. */
 export function guessCategory(title: string, ingredients: string[]): Category {
   // Hinweise in Klammern ("oder Fisch nach Wahl") und Würzsaucen nicht mitzählen
@@ -224,7 +313,11 @@ export function guessCategory(title: string, ingredients: string[]): Category {
   if (hasAny(text, MEAT)) return 'fleisch';
   // pflanzliche Alternativen ("vegane Butter") nicht als tierisch werten
   const cleaned = text.replace(/(vegane?r?s?|pflanzliche?r?s?|hafer|soja|mandel|kokos)\s*[a-zäöüß]*/g, ' ');
-  if (!hasAny(cleaned, ANIMAL) || title.toLowerCase().includes('vegan')) return 'vegan';
+  if (
+    !hasAny(cleaned.replace(/eggplant|peanut butter|coconut milk|lait de coco|leche de coco/g, ' '), ANIMAL) ||
+    title.toLowerCase().includes('vegan')
+  )
+    return 'vegan';
   return 'vegetarisch';
 }
 

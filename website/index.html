@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Essensplan – gemeinsam als Familie Essen planen</title>
   <meta name="description" content="Die kostenlose App für die Familien-Essensplanung: Wochenplan für Frühstück, Mittag und Abend, Rezepte von Chefkoch & Co., Bewertungen, Wünsche, Einkaufsliste mit Bring!." />
-  <meta name="theme-color" content="#E2603B" />
+  <meta name="theme-color" content="#557A9F" />
   <link rel="icon" href="/icon-192.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta property="og:title" content="Essensplan – gemeinsam als Familie Essen planen" />
@@ -13,8 +13,8 @@
   <meta property="og:image" content="/icon-512.png" />
   <style>
     :root {
-      --bg: #FBF7F2; --card: #FFFFFF; --text: #2B2622; --muted: #7A706A; --border: #EDE4DC;
-      --primary: #E2603B; --primary-dark: #C24C2A; --soft: #FBE3D9; --green: #5AA469;
+      --bg: #F2F5F8; --card: #FFFFFF; --text: #2B3846; --muted: #6A7886; --border: #DDE5ED;
+      --primary: #557A9F; --primary-dark: #3F6286; --soft: #E3ECF5; --green: #4F8F71;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; overflow-x: clip; }
@@ -22,7 +22,7 @@
     body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     a { color: var(--primary); }
     .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
-    header.top { position: sticky; top: 0; z-index: 10; background: rgba(251,247,242,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+    header.top { position: sticky; top: 0; z-index: 10; background: rgba(242,245,248,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
     header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; color: var(--text); text-decoration: none; }
     .brand img { width: 34px; height: 34px; border-radius: 9px; }
@@ -44,7 +44,7 @@
     .cta { display: flex; flex-wrap: wrap; gap: 12px; }
     .note { font-size: 14px; color: var(--muted); margin-top: 12px; }
     .phones { position: relative; height: 520px; }
-    .phone { position: absolute; width: 230px; border-radius: 30px; border: 8px solid #2B2622; box-shadow: 0 24px 50px rgba(43,38,34,.22); overflow: hidden; background: #fff; }
+    .phone { position: absolute; width: 230px; border-radius: 30px; border: 8px solid #2B3846; box-shadow: 0 24px 50px rgba(43,56,70,.22); overflow: hidden; background: #fff; }
     .phone img { display: block; width: 100%; }
     .phone.a { left: 0; top: 30px; transform: rotate(-4deg); }
     .phone.b { right: 0; top: 0; transform: rotate(3deg); }
@@ -67,7 +67,7 @@
 
     .shots { display: flex; gap: 18px; overflow-x: auto; padding: 6px 2px 18px; scroll-snap-type: x mandatory; }
     .shots figure { margin: 0; flex: 0 0 220px; scroll-snap-align: start; }
-    .shots img { width: 220px; border-radius: 22px; border: 6px solid #2B2622; display: block; }
+    .shots img { width: 220px; border-radius: 22px; border: 6px solid #2B3846; display: block; }
     .shots figcaption { text-align: center; color: var(--muted); font-size: 14px; margin-top: 8px; }
 
     .download { background: var(--card); border: 1px solid var(--border); border-radius: 24px; padding: 32px; }
@@ -107,7 +107,7 @@
     <div class="wrap hero">
       <div>
         <h1>Was essen wir diese Woche? <span>Entscheidet es gemeinsam.</span></h1>
-        <p class="lead">Essensplan ist die App für die ganze Familie: Wochenplan für Frühstück, Mittag und Abend, Rezepte von Chefkoch &amp; Co., Bewertungen und Wünsche von allen, und eine Einkaufsliste, die direkt in Bring! landet.</p>
+        <p class="lead">Essensplan ist die App für die ganze Familie: Wochenplan für Frühstück, Mittag und Abend, Rezeptsuche auf Kochseiten aus aller Welt, Bewertungen und Wünsche von allen, und eine Einkaufsliste, die direkt in Bring! landet.</p>
         <div class="cta">
           <a class="btn primary" href="#download">📲 App herunterladen</a>
           <a class="btn secondary" href="/app/">Im Browser starten</a>
@@ -127,12 +127,13 @@
         <div class="grid">
           <div class="card"><div class="ic">📅</div><h3>Wochenplan</h3><p>Frühstück, Mittag und Abendessen getrennt planen, festlegen wer kocht, Vorlagen für Lieblingswochen.</p></div>
           <div class="card"><div class="ic">✨</div><h3>Ausgewogen, wie ihr es wollt</h3><p>Ein Tipp füllt die Woche. Vorlagen wie ausgewogen, flexitarisch, vegetarisch, Diät, Low Carb oder glutenfrei, oder selbst einstellen, wie oft Fleisch, Fisch und Vegetarisches drankommt.</p></div>
-          <div class="card"><div class="ic">🔗</div><h3>Rezepte per Link oder selbst</h3><p>Link von Chefkoch, EatSmarter, Lecker &amp; Co. einfügen oder eigene Gerichte anlegen. Jedes Gericht lässt sich anpassen.</p></div>
+          <div class="card"><div class="ic">🔗</div><h3>Rezepte per Link oder selbst</h3><p>Link von Chefkoch, EatSmarter, BBC Good Food &amp; Co. einfügen oder eigene Gerichte anlegen. Jedes Gericht lässt sich anpassen.</p></div>
           <div class="card"><div class="ic">⭐</div><h3>Sterne, die mitlernen</h3><p>Alle vergeben 1–5 Sterne. Der Zufallsvorschlag lernt daraus und aus dem, was ihr übernehmt oder wegwürfelt.</p></div>
           <div class="card"><div class="ic">🌾</div><h3>Allergien im Blick</h3><p>Die 14 Hauptallergene wie Gluten, Milch oder Nüsse pro Person auswählen. Gerichte danach filtern und sortieren, der Vorschlag lässt sie weg.</p></div>
           <div class="card"><div class="ic">💭</div><h3>Wünsche &amp; Abstimmung</h3><p>Jede:r wünscht sich etwas, andere stimmen zu. Für Kinder gibt es die Bilder-Abstimmung zwischen drei Gerichten.</p></div>
           <div class="card"><div class="ic">🛒</div><h3>Einkaufsliste &amp; Bring!</h3><p>Zutaten der Woche mit einem Tipp, nach Abteilungen sortiert, Vorrat wird weggelassen. Direkt an Bring! senden, funktioniert auch offline.</p></div>
-          <div class="card"><div class="ic">💡</div><h3>Inspiration</h3><p>Neue Ideen von Kochseiten, saisonale Vorschläge und „Reste verwerten“ mit dem, was noch da ist.</p></div>
+          <div class="card"><div class="ic">🔎</div><h3>Rezeptsuche, auch international</h3><p>Sucht auf deutschen und internationalen Kochseiten wie Chefkoch, BBC Good Food, Marmiton oder GialloZafferano. Nach Ländern stöbern, saisonale Ideen und „Reste verwerten“. Eure Lieblingsblogs könnt ihr dazunehmen, die Quelle steht immer am Rezept.</p></div>
+          <div class="card"><div class="ic">🌍</div><h3>In vier Sprachen</h3><p>Deutsch, Englisch, Spanisch und Französisch. Jede:r stellt die Sprache auf dem eigenen Gerät ein.</p></div>
           <div class="card"><div class="ic">👩‍🍳</div><h3>Kochmodus</h3><p>Schritt für Schritt in großer Schrift, Zutaten abhaken, Bildschirm bleibt an.</p></div>
           <div class="card"><div class="ic">🗓️</div><h3>Im Kalender</h3><p>Den Plan als Kalender-Abo in Google oder Apple-Kalender, mit Erinnerung, was es heute gibt.</p></div>
         </div>
@@ -145,6 +146,7 @@
         <div class="shots">
           <figure><img src="/img/woche.jpg" alt="Wochenplan mit Mittag und Abend" loading="lazy" /><figcaption>Wochenplan</figcaption></figure>
           <figure><img src="/img/vorschlag.jpg" alt="Wochenvorschlag" loading="lazy" /><figcaption>Wochenvorschlag</figcaption></figure>
+          <figure><img src="/img/suche.jpg" alt="Rezeptsuche mit Ländern und eigenen Webseiten" loading="lazy" /><figcaption>Rezeptsuche</figcaption></figure>
           <figure><img src="/img/einkauf.jpg" alt="Einkaufsliste" loading="lazy" /><figcaption>Einkaufsliste</figcaption></figure>
           <figure><img src="/img/rezept.jpg" alt="Rezept mit Bewertungen" loading="lazy" /><figcaption>Rezept &amp; Bewertungen</figcaption></figure>
           <figure><img src="/img/familie.jpg" alt="Familie und Einstellungen" loading="lazy" /><figcaption>Familie</figcaption></figure>

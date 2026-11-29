@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Recipe } from '@/lib/types';
 import { Button, C, CategoryBadge, Input, Muted, RecipeThumb, Row } from './ui';
+import { t } from '@/lib/i18n';
 
 export type SheetOption = { label: string; onPress: () => void; danger?: boolean };
 
@@ -41,7 +42,7 @@ export function ActionSheet({
               <Text style={{ fontSize: 16, color: o.danger ? C.danger : C.text }}>{o.label}</Text>
             </Pressable>
           ))}
-          <Button title="Abbrechen" variant="ghost" onPress={onClose} />
+          <Button title={t('Abbrechen')} variant="ghost" onPress={onClose} />
         </Pressable>
       </Pressable>
     </Modal>
@@ -67,7 +68,7 @@ export function RecipePicker({
   const [q, setQ] = useState('');
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return s ? recipes.filter((r) => r.title.toLowerCase().includes(s) || r.tags.some((t) => t.includes(s))) : recipes;
+    return s ? recipes.filter((r) => r.title.toLowerCase().includes(s) || r.tags.some((tag) => tag.includes(s))) : recipes;
   }, [q, recipes]);
 
   return (
@@ -76,20 +77,20 @@ export function RecipePicker({
         <View style={{ padding: 16, gap: 10 }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <Text style={{ fontSize: 20, fontWeight: '700', color: C.text }}>{title}</Text>
-            <Button title="Schließen" variant="ghost" small onPress={onClose} />
+            <Button title={t('Schließen')} variant="ghost" small onPress={onClose} />
           </Row>
-          <Input value={q} onChangeText={setQ} placeholder="Suchen oder eigenes Gericht eintippen" />
+          <Input value={q} onChangeText={setQ} placeholder={t('Suchen oder eigenes Gericht eintippen')} />
           {onFreeText && !q.trim() ? (
             <Row style={{ flexWrap: 'wrap' }}>
-              {['🍲 Reste', '🍕 Auswärts / bestellen', '🥪 Abendbrot'].map((t) => (
-                <Button key={t} small variant="secondary" title={t} onPress={() => onFreeText(t.slice(t.indexOf(' ') + 1))} />
+              {[t('🍲 Reste'), t('🍕 Auswärts / bestellen'), t('🥪 Abendbrot')].map((x) => (
+                <Button key={x} small variant="secondary" title={x} onPress={() => onFreeText(x.slice(x.indexOf(' ') + 1))} />
               ))}
             </Row>
           ) : null}
           {onFreeText && q.trim() ? (
             <Button
               variant="secondary"
-              title={`„${q.trim()}“ ohne Rezept eintragen`}
+              title={t('„{q}“ ohne Rezept eintragen', { q: q.trim() })}
               onPress={() => {
                 onFreeText(q.trim());
                 setQ('');
@@ -101,7 +102,7 @@ export function RecipePicker({
           data={list}
           keyExtractor={(r) => r.id}
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40, gap: 8 }}
-          ListEmptyComponent={<Muted>Keine Rezepte gefunden.</Muted>}
+          ListEmptyComponent={<Muted>{t('Keine Rezepte gefunden.')}</Muted>}
           renderItem={({ item }) => (
             <Pressable
               onPress={() => {

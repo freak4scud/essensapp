@@ -1,5 +1,7 @@
-export const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
-export const WEEKDAYS_SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+import { getLang, localizedList } from './i18n';
+
+export const WEEKDAYS = localizedList(['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']);
+export const WEEKDAYS_SHORT = localizedList(['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']);
 
 /** Datum als YYYY-MM-DD in lokaler Zeit. */
 export function toISODate(d: Date): string {
@@ -34,10 +36,12 @@ export function weekDays(monday: Date): string[] {
 
 export function formatDayMonth(s: string): string {
   const d = fromISODate(s);
-  return `${d.getDate()}.${d.getMonth() + 1}.`;
+  return getLang() === 'de' ? `${d.getDate()}.${d.getMonth() + 1}.` : `${d.getDate()}/${d.getMonth() + 1}`;
 }
 
 export function weekLabel(monday: Date): string {
   const sunday = addDays(monday, 6);
+  if (getLang() !== 'de')
+    return `${monday.getDate()}/${monday.getMonth() + 1} – ${sunday.getDate()}/${sunday.getMonth() + 1}/${sunday.getFullYear()}`;
   return `${monday.getDate()}.${monday.getMonth() + 1}. – ${sunday.getDate()}.${sunday.getMonth() + 1}.${sunday.getFullYear()}`;
 }

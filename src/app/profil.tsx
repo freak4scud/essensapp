@@ -7,6 +7,7 @@ import { Button, Chip, Input, Muted, Screen } from '@/components/ui';
 import { ALLERGENS, type AllergenKey } from '@/lib/allergens';
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
+import { t } from '@/lib/i18n';
 
 const EMOJIS = ['🙂', '😎', '👩', '👨', '👧', '👦', '👵', '👴', '🧑‍🍳', '🐻', '🦊', '🐼', '🐱', '🐶', '🦄', '⚽'];
 
@@ -33,42 +34,42 @@ export default function Profil() {
       })
       .eq('id', profile!.id);
     setBusy(false);
-    if (error) return Alert.alert('Hoppla', errorText(error));
+    if (error) return Alert.alert(t('Hoppla'), errorText(error));
     await refresh();
     router.back();
   }
 
   return (
     <Screen>
-      <Input label="Name" value={name} onChangeText={setName} />
-      <Muted>Avatar</Muted>
+      <Input label={t('Name')} value={name} onChangeText={setName} />
+      <Muted>{t('Avatar')}</Muted>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
         {EMOJIS.map((e) => (
           <Chip key={e} label={e} active={emoji === e} onPress={() => setEmoji(e)} />
         ))}
       </ScrollView>
       <Input
-        label="Das mag ich nicht (mit Komma)"
+        label={t('Das mag ich nicht (mit Komma)')}
         value={dislikes}
         onChangeText={setDislikes}
-        placeholder="z. B. Pilze, Oliven, Rosenkohl"
+        placeholder={t('z. B. Pilze, Oliven, Rosenkohl')}
       />
-      <Muted>Allergien / Unverträglichkeiten (antippen)</Muted>
+      <Muted>{t('Allergien / Unverträglichkeiten (antippen)')}</Muted>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {ALLERGENS.map((a) => (
           <Chip key={a.key} label={`${a.emoji} ${a.label}`} active={allergens.includes(a.key)} onPress={() => toggle(a.key)} />
         ))}
       </View>
       <Muted style={{ fontSize: 13 }}>
-        Gerichte mit diesen Allergenen schlägt der Wochenplan nicht mehr vor und sie werden bei Rezepten markiert.
+        {t('Gerichte mit diesen Allergenen schlägt der Wochenplan nicht mehr vor und sie werden bei Rezepten markiert.')}
       </Muted>
       <Input
-        label="Weitere Unverträglichkeiten (Freitext)"
+        label={t('Weitere Unverträglichkeiten (Freitext)')}
         value={allergies}
         onChangeText={setAllergies}
-        placeholder="z. B. Histamin, Fruktose"
+        placeholder={t('z. B. Histamin, Fruktose')}
       />
-      <Button title="Speichern" onPress={save} loading={busy} />
+      <Button title={t('Speichern')} onPress={save} loading={busy} />
     </Screen>
   );
 }

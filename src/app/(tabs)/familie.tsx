@@ -3,26 +3,30 @@ import { Share, Text, View } from 'react-native';
 import { Alert } from '@/lib/alert';
 
 import { PantryCard } from '@/components/pantry';
-import { BalanceCard, BringCard, CalendarCard, MealsCard, StaplesCard } from '@/components/settings';
+import { BalanceCard, BringCard, CalendarCard, LanguageCard, MealsCard, StaplesCard } from '@/components/settings';
 import { Button, C, Card, H2, Muted, Row, Screen } from '@/components/ui';
 import { ALLERGEN_BY_KEY, personAllergens } from '@/lib/allergens';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
+import { t } from '@/lib/i18n';
 
 export default function Familie() {
   const { family, members, userId, refresh } = useSession();
 
   function invite() {
     Share.share({
-      message: `Komm in unsere Familie „${family!.name}“ in der Essensplan-App! Einladungscode: ${family!.invite_code}`,
+      message: t('Komm in unsere Familie „{name}“ in der Essensplan-App! Einladungscode: {code}', {
+        name: family!.name,
+        code: family!.invite_code,
+      }),
     });
   }
 
   function leave() {
-    Alert.alert('Familie verlassen?', 'Du siehst danach keine gemeinsamen Rezepte und Listen mehr.', [
-      { text: 'Abbrechen', style: 'cancel' },
+    Alert.alert(t('Familie verlassen?'), t('Du siehst danach keine gemeinsamen Rezepte und Listen mehr.'), [
+      { text: t('Abbrechen'), style: 'cancel' },
       {
-        text: 'Verlassen',
+        text: t('Verlassen'),
         style: 'destructive',
         onPress: async () => {
           await supabase.from('family_members').delete().eq('family_id', family!.id).eq('user_id', userId!);
@@ -36,26 +40,34 @@ export default function Familie() {
     <Screen>
       <Card>
         <H2>{family!.name}</H2>
-        <Muted>Einladungscode</Muted>
+        <Muted>{t('Einladungscode')}</Muted>
         <Text selectable style={{ fontSize: 32, fontWeight: '800', letterSpacing: 4, color: C.primary }}>
           {family!.invite_code}
         </Text>
-        <Button title="Familienmitglied einladen" onPress={invite} />
+        <Button title={t('Familienmitglied einladen')} onPress={invite} />
       </Card>
 
-      <H2>Mitglieder ({members.length})</H2>
+      <H2>
+        {t('Mitglieder (')}
+        {members.length})
+      </H2>
       {members.map((m) => (
         <Card key={m.id} onPress={m.id === userId ? () => router.push('/profil') : undefined}>
           <Row>
             <Text style={{ fontSize: 28 }}>{m.avatar_emoji}</Text>
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '600', fontSize: 16, color: C.text }}>
-                {m.display_name} {m.id === userId ? '(du)' : ''}
+                {m.display_name} {m.id === userId ? t('(du)') : ''}
               </Text>
-              {m.dislikes ? <Muted>Mag nicht: {m.dislikes}</Muted> : null}
+              {m.dislikes ? (
+                <Muted>
+                  {t('Mag nicht: ')}
+                  {m.dislikes}
+                </Muted>
+              ) : null}
               {personAllergens(m).length || m.allergies ? (
                 <Muted>
-                  ⚠ Allergien:{' '}
+                  {t('⚠ Allergien:')}{' '}
                   {[
                     ...(m.allergens ?? [])
                       .filter((k) => k in ALLERGEN_BY_KEY)
@@ -67,11 +79,11 @@ export default function Familie() {
                 </Muted>
               ) : null}
             </View>
-            {m.id === userId ? <Muted>Bearbeiten ›</Muted> : null}
+            {m.id === userId ? <Muted>{t('Bearbeiten ›')}</Muted> : null}
           </Row>
         </Card>
       ))}
-      <Muted>Abneigungen und Allergien werden beim Wochenvorschlag berücksichtigt.</Muted>
+      <Muted>{t('Abneigungen und Allergien werden beim Wochenvorschlag berücksichtigt.')}</Muted>
 
       <BalanceCard />
       <MealsCard />
@@ -79,9 +91,10 @@ export default function Familie() {
       <BringCard />
       <StaplesCard />
       <PantryCard />
+      <LanguageCard />
 
-      <Button variant="secondary" title="Abmelden" onPress={() => supabase.auth.signOut()} />
-      <Button variant="danger" title="Familie verlassen" onPress={leave} />
+      <Button variant="secondary" title={t('Abmelden')} onPress={() => supabase.auth.signOut()} />
+      <Button variant="danger" title={t('Familie verlassen')} onPress={leave} />
     </Screen>
   );
 }

@@ -99,3 +99,6 @@ export type ShoppingItem = {
   checked: boolean;
   recipe_id: string | null;
 };
+
+/** Eigene Rezept-Webseite der Familie (wird in der Rezeptsuche immer mit durchsucht) */
+export type RecipeSite = { id: string; family_id: string; name: string; base_url: string; search_url: string | null; lang: string | null };

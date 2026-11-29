@@ -9,6 +9,7 @@ import { fetchRecipes, useLiveQuery } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
 import type { Wish } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 export default function Wuensche() {
   const { family, userId, memberName, members } = useSession();
@@ -41,7 +42,7 @@ export default function Wuensche() {
   async function addWish(title: string, recipeId: string | null = null) {
     if (!title.trim()) return;
     const { error } = await supabase.from('wishes').insert({ family_id: familyId, title: title.trim(), recipe_id: recipeId });
-    if (error) return Alert.alert('Hoppla', errorText(error));
+    if (error) return Alert.alert(t('Hoppla'), errorText(error));
     setText('');
     reload();
   }
@@ -65,34 +66,42 @@ export default function Wuensche() {
   return (
     <Screen>
       <Card>
-        <H2>Was möchtest du essen?</H2>
+        <H2>{t('Was möchtest du essen?')}</H2>
         <Input
           value={text}
           onChangeText={setText}
-          placeholder="z. B. Pfannkuchen, Lasagne, was mit Lachs …"
+          placeholder={t('z. B. Pfannkuchen, Lasagne, was mit Lachs …')}
           onSubmitEditing={() => addWish(text)}
           returnKeyType="done"
         />
         <Row>
-          <Button style={{ flex: 1 }} title="Wünschen" onPress={() => addWish(text)} />
-          <Button style={{ flex: 1 }} variant="secondary" title="Aus Rezepten" onPress={() => setPicker(true)} />
+          <Button style={{ flex: 1 }} title={t('Wünschen')} onPress={() => addWish(text)} />
+          <Button style={{ flex: 1 }} variant="secondary" title={t('Aus Rezepten')} onPress={() => setPicker(true)} />
         </Row>
       </Card>
 
       <H2
         right={
-          <Button small variant="ghost" title={showDone ? 'Offene zeigen' : 'Erfüllte zeigen'} onPress={() => setShowDone(!showDone)} />
+          <Button
+            small
+            variant="ghost"
+            title={showDone ? t('Offene zeigen') : t('Erfüllte zeigen')}
+            onPress={() => setShowDone(!showDone)}
+          />
         }>
-        {showDone ? 'Erfüllte Wünsche' : 'Wunschliste'}
+        {showDone ? t('Erfüllte Wünsche') : t('Wunschliste')}
       </H2>
       {members.length > 1 && !showDone ? (
-        <Muted>Mit 👍 stimmst du einem Wunsch zu. Beliebte Wünsche landen eher im Wochenvorschlag.</Muted>
+        <Muted>{t('Mit 👍 stimmst du einem Wunsch zu. Beliebte Wünsche landen eher im Wochenvorschlag.')}</Muted>
       ) : null}
 
       {loading && !data ? (
         <Loading />
       ) : wishes.length === 0 ? (
-        <Empty emoji="💭" text={showDone ? 'Noch keine erfüllten Wünsche.' : 'Noch keine Wünsche. Was hättest du gern diese Woche?'} />
+        <Empty
+          emoji="💭"
+          text={showDone ? t('Noch keine erfüllten Wünsche.') : t('Noch keine Wünsche. Was hättest du gern diese Woche?')}
+        />
       ) : (
         wishes.map(({ w, voters }) => {
           const voted = voters.includes(userId!);
@@ -104,7 +113,8 @@ export default function Wuensche() {
                     {w.title} {w.recipe_id ? '📖' : ''}
                   </Text>
                   <Muted>
-                    von {memberName(w.user_id)}
+                    {t('von ')}
+                    {memberName(w.user_id)}
                     {voters.length ? ` · 👍 ${voters.map((v) => memberName(v)).join(', ')}` : ''}
                   </Muted>
                 </View>
@@ -122,16 +132,16 @@ export default function Wuensche() {
                   <Button
                     small
                     variant="ghost"
-                    title="Rezept suchen"
+                    title={t('Rezept suchen')}
                     onPress={() => router.push({ pathname: '/entdecken', params: { q: w.title } })}
                   />
                 ) : null}
                 {showDone ? (
-                  <Button small variant="ghost" title="Wieder öffnen" onPress={() => setFulfilled(w, false)} />
+                  <Button small variant="ghost" title={t('Wieder öffnen')} onPress={() => setFulfilled(w, false)} />
                 ) : (
-                  <Button small variant="ghost" title="✓ Erfüllt" onPress={() => setFulfilled(w, true)} />
+                  <Button small variant="ghost" title={t('✓ Erfüllt')} onPress={() => setFulfilled(w, true)} />
                 )}
-                {w.user_id === userId ? <Button small variant="ghost" title="Löschen" onPress={() => remove(w)} /> : null}
+                {w.user_id === userId ? <Button small variant="ghost" title={t('Löschen')} onPress={() => remove(w)} /> : null}
               </Row>
             </Card>
           );
@@ -141,7 +151,7 @@ export default function Wuensche() {
       <RecipePicker
         visible={picker}
         recipes={data?.recipes ?? []}
-        title="Rezept wünschen"
+        title={t('Rezept wünschen')}
         onClose={() => setPicker(false)}
         onPick={(r) => {
           setPicker(false);

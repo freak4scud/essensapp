@@ -9,6 +9,7 @@ import {
   bringSync,
   DEFAULT_PANTRY,
   importRecipeFromUrl,
+  rememberSite,
   itemLabel,
   saveRecipe,
   sendToBring,
@@ -20,6 +21,7 @@ import { useSession } from '@/lib/session';
 import { errorText, supabase } from '@/lib/supabase';
 import type { Recipe, ShoppingItem } from '@/lib/types';
 import { AISLE_ORDER, guessAisle, parseIngredient } from '../../../supabase/functions/_shared/food';
+import { t } from '@/lib/i18n';
 
 type BringStatus = { linked: boolean; listName: string | null; hasList: boolean };
 
@@ -60,7 +62,7 @@ export default function Einkauf() {
     });
     const { error } = await supabase.from('shopping_items').insert(rows);
     if (error)
-      return Alert.alert('Hoppla', offline ? 'Ohne Verbindung kann nichts hinzugefügt werden. Abhaken geht aber.' : errorText(error));
+      return Alert.alert(t('Hoppla'), offline ? t('Ohne Verbindung kann nichts hinzugefügt werden. Abhaken geht aber.') : errorText(error));
     reload();
   }
 
@@ -74,6 +76,7 @@ export default function Einkauf() {
       .eq('source_url', draft.source_url ?? url)
       .maybeSingle();
     const recipe = (existing as Recipe | null) ?? (await saveRecipe(familyId, draft));
+    if (!existing) rememberSite(familyId, draft.source_url ?? url);
     const n = await addRecipesToShopping(familyId, [{ recipe, servings: recipe.servings || 4 }], family!.pantry ?? DEFAULT_PANTRY);
     return { title: recipe.title, n, isNew: !existing };
   }
@@ -91,14 +94,14 @@ export default function Einkauf() {
       const done: string[] = [];
       for (const url of links) {
         const r = await addFromLink(url);
-        done.push(`„${r.title}“: ${r.n} Zutaten${r.isNew ? ' (Rezept gespeichert)' : ''}`);
+        done.push(t('„{title}“: {n} Zutaten', { title: r.title, n: r.n }) + (r.isNew ? t(' (Rezept gespeichert)') : ''));
       }
       await insertLines(lines);
       setText('');
       reload();
-      if (done.length) Alert.alert('Auf der Liste', done.join('\n'));
+      if (done.length) Alert.alert(t('Auf der Liste'), done.join('\n'));
     } catch (e) {
-      Alert.alert('Link konnte nicht gelesen werden', errorText(e));
+      Alert.alert(t('Link konnte nicht gelesen werden'), errorText(e));
     } finally {
       setAdding(false);
     }
@@ -117,10 +120,10 @@ export default function Einkauf() {
   }
 
   async function clearAll() {
-    Alert.alert('Ganze Liste leeren?', 'Alle Einträge werden gelöscht.', [
-      { text: 'Abbrechen', style: 'cancel' },
+    Alert.alert(t('Ganze Liste leeren?'), t('Alle Einträge werden gelöscht.'), [
+      { text: t('Abbrechen'), style: 'cancel' },
       {
-        text: 'Leeren',
+        text: t('Leeren'),
         style: 'destructive',
         onPress: async () => {
           await supabase.from('shopping_items').delete().eq('family_id', familyId);
@@ -135,7 +138,7 @@ export default function Einkauf() {
     try {
       await sendToBring(familyId, open);
     } catch (e) {
-      Alert.alert('Bring! nicht erreichbar', errorText(e) + '\n\nAlternativ kannst du die Liste teilen.');
+      Alert.alert(t('Bring! nicht erreichbar'), errorText(e) + '\n\n' + t('Alternativ kannst du die Liste teilen.'));
     } finally {
       setBringBusy(false);
     }
@@ -152,12 +155,16 @@ export default function Einkauf() {
       });
       const done = () =>
         Alert.alert(
-          'Erledigt',
-          `${r.ok} von ${r.total} Einträgen sind in deiner Bring!-Liste „${r.listName ?? ''}“. Sollen sie hier als erledigt markiert werden?`,
+          t('Erledigt'),
+          t('{ok} von {total} Einträgen sind in deiner Bring!-Liste „{list}“. Sollen sie hier als erledigt markiert werden?', {
+            ok: r.ok,
+            total: r.total,
+            list: r.listName ?? '',
+          }),
           [
-            { text: 'Nein', style: 'cancel' },
+            { text: t('Nein'), style: 'cancel' },
             {
-              text: 'Ja',
+              text: t('Ja'),
               onPress: async () => {
                 await supabase
                   .from('shopping_items')
@@ -173,7 +180,7 @@ export default function Einkauf() {
         );
       done();
     } catch (e) {
-      Alert.alert('Bring! hat nicht geklappt', errorText(e) + '\n\nDu kannst stattdessen „Über Bring!-Link“ nutzen.');
+      Alert.alert(t('Bring! hat nicht geklappt'), errorText(e) + '\n\n' + t('Du kannst stattdessen „Über Bring!-Link“ nutzen.'));
     } finally {
       setBringBusy(false);
     }
@@ -186,7 +193,7 @@ export default function Einkauf() {
       {offline && (
         <Card style={{ backgroundColor: '#FFF4E5', borderColor: '#F5C27A' }}>
           <Text style={{ color: C.text }}>
-            📴 Keine Verbindung. Du siehst die zuletzt geladene Liste. Abhaken wird gemerkt und später übertragen.
+            {t('📴 Keine Verbindung. Du siehst die zuletzt geladene Liste. Abhaken wird gemerkt und später übertragen.')}
           </Text>
         </Card>
       )}
@@ -195,15 +202,15 @@ export default function Einkauf() {
         <Input
           value={text}
           onChangeText={setText}
-          placeholder="z. B. 2 l Milch, Brot oder Rezept-Link einfügen"
+          placeholder={t('z. B. 2 l Milch, Brot oder Rezept-Link einfügen')}
           onSubmitEditing={add}
           returnKeyType="done"
         />
-        <Button title="Hinzufügen" onPress={add} loading={adding} />
-        <Muted style={{ fontSize: 13 }}>Tipp: Einen Link von Chefkoch & Co. einfügen, dann landen alle Zutaten auf der Liste.</Muted>
+        <Button title={t('Hinzufügen')} onPress={add} loading={adding} />
+        <Muted style={{ fontSize: 13 }}>{t('Tipp: Einen Link von Chefkoch & Co. einfügen, dann landen alle Zutaten auf der Liste.')}</Muted>
         {staples.length > 0 && (
           <>
-            <Muted style={{ fontSize: 13 }}>Immer wieder gebraucht (tippen zum Hinzufügen):</Muted>
+            <Muted style={{ fontSize: 13 }}>{t('Immer wieder gebraucht (tippen zum Hinzufügen):')}</Muted>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {staples.map((s) => (
                 <Chip key={s} label={`+ ${s}`} onPress={() => insertLines([s])} />
@@ -216,17 +223,21 @@ export default function Einkauf() {
       {open.length > 0 && (
         <View style={{ gap: 8 }}>
           {direct ? (
-            <Button title={`🛒 Direkt in Bring! („${bringStatus!.listName ?? 'Liste'}“)`} onPress={bringDirect} loading={bringBusy} />
+            <Button
+              title={t('🛒 Direkt in Bring! („{list}“)', { list: bringStatus!.listName ?? t('Liste') })}
+              onPress={bringDirect}
+              loading={bringBusy}
+            />
           ) : null}
           <Row>
             <Button
               style={{ flex: 1 }}
               variant={direct ? 'secondary' : 'primary'}
-              title={direct ? 'Über Bring!-Link' : 'An Bring! senden'}
+              title={direct ? t('Über Bring!-Link') : t('An Bring! senden')}
               onPress={bringDeeplink}
               loading={!direct && bringBusy}
             />
-            <Button style={{ flex: 1 }} variant="secondary" title="Teilen" onPress={() => shareList(open)} />
+            <Button style={{ flex: 1 }} variant="secondary" title={t('Teilen')} onPress={() => shareList(open)} />
           </Row>
         </View>
       )}
@@ -234,12 +245,12 @@ export default function Einkauf() {
       {loading && !data ? (
         <Loading />
       ) : open.length === 0 && checked.length === 0 ? (
-        <Empty emoji="🛒" text="Die Einkaufsliste ist leer. Im Wochenplan oder bei einem Rezept auf „Einkaufen“ tippen." />
+        <Empty emoji="🛒" text={t('Die Einkaufsliste ist leer. Im Wochenplan oder bei einem Rezept auf „Einkaufen“ tippen.')} />
       ) : (
         <>
           {groups.map(([cat, list]) => (
             <View key={cat} style={{ gap: 4 }}>
-              <H2>{cat}</H2>
+              <H2>{t(cat)}</H2>
               <Card style={{ gap: 0, paddingVertical: 4 }}>
                 {list.map((i, idx) => (
                   <Pressable
@@ -262,7 +273,9 @@ export default function Einkauf() {
           ))}
           {checked.length > 0 && (
             <View style={{ gap: 4 }}>
-              <H2 right={<Button small variant="ghost" title="Erledigte löschen" onPress={clearChecked} />}>Im Wagen ({checked.length})</H2>
+              <H2 right={<Button small variant="ghost" title={t('Erledigte löschen')} onPress={clearChecked} />}>
+                {t('Im Wagen ({n})', { n: checked.length })}
+              </H2>
               <Card style={{ gap: 0, paddingVertical: 4 }}>
                 {checked.map((i, idx) => (
                   <Pressable
@@ -283,14 +296,16 @@ export default function Einkauf() {
               </Card>
             </View>
           )}
-          <Button variant="ghost" title="Ganze Liste leeren" onPress={clearAll} />
+          <Button variant="ghost" title={t('Ganze Liste leeren')} onPress={clearAll} />
           <Muted>
             {direct
-              ? '„Direkt in Bring!“ schreibt alle offenen Einträge in eure verbundene Bring!-Liste.'
-              : '„An Bring!“ öffnet die Bring!-App mit allen offenen Einträgen. Dort wählst du die Liste und tippst auf „Hinzufügen“. Unter Familie kannst du Bring! auch direkt verbinden.'}
+              ? t('„Direkt in Bring!“ schreibt alle offenen Einträge in eure verbundene Bring!-Liste.')
+              : t(
+                  '„An Bring!“ öffnet die Bring!-App mit allen offenen Einträgen. Dort wählst du die Liste und tippst auf „Hinzufügen“. Unter Familie kannst du Bring! auch direkt verbinden.',
+                )}
           </Muted>
           {!bringStatus?.linked && (
-            <Button variant="ghost" small title="Bring! direkt verbinden ›" onPress={() => router.navigate('/familie')} />
+            <Button variant="ghost" small title={t('Bring! direkt verbinden ›')} onPress={() => router.navigate('/familie')} />
           )}
         </>
       )}

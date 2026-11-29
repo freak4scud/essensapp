@@ -8,6 +8,7 @@ import { Button, C, Loading, Muted, Row } from '@/components/ui';
 import { itemLabel } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import type { Recipe } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 /** Schritt-für-Schritt-Ansicht mit großer Schrift. Der Bildschirm bleibt an. */
 export default function Kochmodus() {
@@ -33,8 +34,8 @@ export default function Kochmodus() {
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={{ padding: 20, flex: 1, gap: 16 }}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Muted>{step < 0 ? 'Zutaten bereitlegen' : `Schritt ${step + 1} von ${total}`}</Muted>
-          <Button small variant="ghost" title="Fertig" onPress={() => router.back()} />
+          <Muted>{step < 0 ? t('Zutaten bereitlegen') : t('Schritt {n} von {total}', { n: step + 1, total })}</Muted>
+          <Button small variant="ghost" title={t('Fertig')} onPress={() => router.back()} />
         </Row>
         <Text style={{ fontSize: 22, fontWeight: '700', color: C.text }}>{recipe.title}</Text>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 10 }}>
@@ -62,11 +63,11 @@ export default function Kochmodus() {
           )}
         </ScrollView>
         <Row>
-          <Button style={{ flex: 1 }} variant="secondary" title="‹ Zurück" disabled={step < 0} onPress={() => setStep(step - 1)} />
+          <Button style={{ flex: 1 }} variant="secondary" title={t('‹ Zurück')} disabled={step < 0} onPress={() => setStep(step - 1)} />
           {step < total - 1 ? (
-            <Button style={{ flex: 1 }} title="Weiter ›" onPress={() => setStep(step + 1)} />
+            <Button style={{ flex: 1 }} title={t('Weiter ›')} onPress={() => setStep(step + 1)} />
           ) : (
-            <Button style={{ flex: 1 }} title="Guten Appetit! 🎉" onPress={() => router.replace(`/rezept/${recipe.id}`)} />
+            <Button style={{ flex: 1 }} title={t('Guten Appetit! 🎉')} onPress={() => router.replace(`/rezept/${recipe.id}`)} />
           )}
         </Row>
       </View>
