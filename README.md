@@ -2,7 +2,7 @@
 
 Eine Handy-App (iPhone und Android) für die ganze Familie: Wochenplan, Rezepte mit Bewertungen von allen, Wunschliste, Einkaufsliste mit Bring!-Export, Rezept-Import von Chefkoch & Co. und ausgewogene Wochenvorschläge.
 
-**Direkt aufs Handy:** https://essensplan-familie.netlify.app öffnen und zum Home-Bildschirm hinzufügen (iPhone: Safari → Teilen → „Zum Home-Bildschirm“; Android: Chrome → ⋮ → „App installieren“).
+**Direkt aufs Handy:** https://freak4scud.github.io/essensapp/app/ öffnen und zum Home-Bildschirm hinzufügen (iPhone: Safari → Teilen → „Zum Home-Bildschirm“; Android: Chrome → ⋮ → „App installieren“).
 
 Technik: **Expo / React Native** (TypeScript, Expo Router) und **Supabase** (Anmeldung, Datenbank, Echtzeit-Sync, Edge Functions).
 
@@ -126,11 +126,13 @@ npx supabase functions deploy kalender --no-verify-jwt
 npx supabase functions deploy bring-sync
 ```
 
-### Web-App neu veröffentlichen (Netlify)
-```bash
-npm run build:web                      # erzeugt dist/
-npx netlify-cli deploy --prod --dir dist   # Projekt „essensplan-familie“
-```
+### Web-App und Webseite veröffentlichen (GitHub Pages)
+Läuft automatisch: Jeder Push auf `main` baut Webseite und Web-App (`.github/workflows/pages.yml`) und veröffentlicht sie unter https://freak4scud.github.io/essensapp/ (App unter `/essensapp/app/`).
+Einmalig im Repository: Settings → Pages → Source „GitHub Actions“.
+
+Lokal bauen: `SITE_BASE=/essensapp npm run build:web` (ohne `SITE_BASE` für eine eigene Domain bzw. Netlify). Ergebnis in `site/`.
+
+Die Android-App liegt als GitHub-Release (Datei `essensplan.apk`), die Webseite verlinkt immer auf `releases/latest/download/essensplan.apk`. Neue Version: APK bauen, dann `gh release create v1.x.0 essensplan.apk`.
 
 ### Als echte App installieren (ohne Expo Go)
 Mit EAS Build (kostenloses Expo-Konto):

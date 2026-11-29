@@ -236,16 +236,6 @@
       var el = document.getElementById(isIOS ? 'dl-ios' : isAndroid ? 'dl-android' : 'dl-web');
       if (el) el.classList.add('hl');
       if (isIOS) document.getElementById('dl-hint').textContent = 'Auf dem iPhone installierst du die App über Safari, das dauert 10 Sekunden.';
-      // Gibt es die APK schon?
-      fetch('/downloads/essensplan.apk', { method: 'HEAD' }).then(function (r) {
-        if (r.ok && !/text\/html/.test(r.headers.get('content-type') || '')) return;
-        throw 0;
-      }).catch(function () {
-        var b = document.getElementById('apk-btn');
-        b.setAttribute('aria-disabled', 'true');
-        b.textContent = 'APK folgt in Kürze';
-        document.getElementById('apk-note').textContent = 'Bis dahin: rechts als Web-App installieren, gleiche Funktionen.';
-      });
     })();
   </script>
 </body>
