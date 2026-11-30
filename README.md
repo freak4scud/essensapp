@@ -98,7 +98,7 @@ src/lib/
   i18n.tsx               Mehrsprachigkeit (t(), Sprachwahl)
 src/i18n/                Übersetzungen en/es/fr
 scripts/build-web.mjs    Baut die Web-App (PWA) nach dist/
-public/                  Manifest, Icons, Service Worker, Netlify-Regeln
+public/                  Manifest, Icons, Service Worker
 supabase/
   migrations/            Datenbankschema inkl. Zugriffsregeln (RLS)
   functions/import-recipe  Rezept-Import, Rezeptsuche über alle Seiten, Prüfen eigener Webseiten (liest schema.org/Recipe)
@@ -154,5 +154,5 @@ npx expo prebuild --platform android
 cd android && ./gradlew assembleRelease      # braucht Android-SDK (ANDROID_HOME) und JDK 17
 # Ergebnis: android/app/build/outputs/apk/release/app-release.apk
 ```
-Danach nach `downloads/essensplan.apk` kopieren und `npm run build:web` + Netlify-Deploy ausführen.
+Für Veröffentlichungen ist das nicht nötig: GitHub baut die APK beim Versions-Tag selbst (siehe oben).
 Hinweis: Die APK ist mit dem Standard-Schlüssel des Expo-Templates signiert. Für einen Store-Upload braucht es einen eigenen Schlüssel (EAS Build übernimmt das).
