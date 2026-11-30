@@ -1,0 +1,53 @@
+# Baut die Android-App (APK) und stellt sie als GitHub-Release bereit.
+# Auslösen: neuen Tag pushen, z. B. `git tag v1.3.0 && git push origin v1.3.0`
+# (vorher in app.json "version" und "android.versionCode" erhöhen), oder unter Actions von Hand mit Tag-Namen.
+name: Android-App bauen
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release-Tag, z. B. v1.2.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Android-Projekt erzeugen
+        run: |
+          npx expo prebuild --platform android --no-install
+          # gleicher Signier-Schlüssel wie bisher, damit Updates über die alte Version installiert werden können
+          cp scripts/android/debug.keystore android/app/debug.keystore
+          cd android
+          sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=armeabi-v7a,arm64-v8a/' gradle.properties
+          echo 'android.enableMinifyInReleaseBuilds=true' >> gradle.properties
+          echo 'android.enablePngCrunchInReleaseBuilds=true' >> gradle.properties
+      - name: APK bauen
+        working-directory: android
+        env:
+          NODE_ENV: production
+        run: ./gradlew assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk essensplan.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: Essensplan ${{ github.event.inputs.tag || github.ref_name }}
+          files: essensplan.apk
+          make_latest: true

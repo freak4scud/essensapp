@@ -132,7 +132,7 @@ Einmalig im Repository: Settings → Pages → Source „GitHub Actions“.
 
 Lokal bauen: `SITE_BASE=/essensapp npm run build:web` (ohne `SITE_BASE` für eine eigene Domain bzw. Netlify). Ergebnis in `site/`.
 
-Die Android-App liegt als GitHub-Release (Datei `essensplan.apk`), die Webseite verlinkt immer auf `releases/latest/download/essensplan.apk`. Neue Version: APK bauen, dann `gh release create v1.x.0 essensplan.apk`.
+Die Android-App liegt als GitHub-Release (Datei `essensplan.apk`), die Webseite verlinkt immer auf `releases/latest/download/essensplan.apk`. Neue Version: in `app.json` `version` und `android.versionCode` erhöhen, committen, dann `git tag v1.x.0 && git push origin v1.x.0`. Der Workflow `.github/workflows/android.yml` baut die APK und legt das Release an (signiert mit `scripts/android/debug.keystore`, damit Updates über die installierte Version gehen).
 
 ### Als echte App installieren (ohne Expo Go)
 Mit EAS Build (kostenloses Expo-Konto):
