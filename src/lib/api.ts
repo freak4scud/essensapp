@@ -1,8 +1,18 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Share } from 'react-native';
+import { Linking, Platform, Share } from 'react-native';
 
-import { formatAmount, guessAisle, mergeIngredients, parseIngredient } from '../../supabase/functions/_shared/food';
+import { COUNTRY_BY_KEY } from '../../supabase/functions/_shared/countries';
+import { DEVICE_SOURCES, DEVICE_WORDS } from '../../supabase/functions/_shared/device-sources';
+import {
+  formatAmount,
+  genericLinks,
+  guessAisle,
+  mergeIngredients,
+  parseIngredient,
+  parseRecipeHtml,
+  rankLinks,
+} from '../../supabase/functions/_shared/food';
 import { t } from './i18n';
 import { SUPABASE_URL, supabase } from './supabase';
 import { personAllergens } from './allergens';
@@ -60,9 +70,72 @@ export async function fetchRecipes(familyId: string) {
   return (await must(supabase.from('recipes').select('*').eq('family_id', familyId).order('title'))) as Recipe[];
 }
 
+// ---------------------------------------------------------------- Abruf direkt vom Handy
+// Manche Kochseiten sperren Abrufe vom Server. Die Android-App ruft sie dann selbst ab, wie ein Browser.
+
+const onDevice = Platform.OS !== 'web';
+
+async function fetchHtml(url: string, ms = 9000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { 'Accept-Language': 'de-DE,de;q=0.9,en;q=0.8,es;q=0.7' } });
+    if (!res.ok) throw new Error(String(res.status));
+    return { html: await res.text(), url: res.url || url };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function importOnDevice(url: string) {
+  const page = await fetchHtml(url);
+  const recipe = parseRecipeHtml(page.html, page.url);
+  if (!recipe?.ingredients.length) return null;
+  // AMP-Fassungen (z. B. Kiwilimon) als normale Seite verlinken
+  return { ...recipe, source_url: recipe.source_url.replace(/\/amp\//, '/') } as RecipeDraft;
+}
+
+const shuffled = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map(([, v]) => v);
+const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+
+/** Rezeptsuche auf Seiten, die nur vom Gerät aus erreichbar sind (nur Android-App, im Browser verhindert CORS das). */
+async function discoverOnDevice(opts: { query?: string; country?: string | null; region?: SearchRegion }): Promise<RecipeDraft[]> {
+  const region = opts.region ?? 'alle';
+  if (!onDevice || region === 'de' || region === 'eigene') return [];
+  const country = opts.country ? COUNTRY_BY_KEY[opts.country] : null;
+  const free = opts.query?.trim() || null;
+  const sources = DEVICE_SOURCES.filter((s) => (s.countries ? !!country && s.countries.includes(country.key) : true));
+  const lists = await Promise.all(
+    sources.map(async (s) => {
+      try {
+        const q = free ?? (country && !s.countries ? country.terms[s.lang] : pick(DEVICE_WORDS[s.lang] ?? DEVICE_WORDS.en));
+        const page = await fetchHtml(s.search.replace('{q}', encodeURIComponent(q)));
+        // Links, die den Suchbegriff enthalten, zuerst (manche Seiten listen auch beliebte Rezepte mit)
+        const stem = q.toLowerCase().split(/\s+/)[0].slice(0, 5);
+        const fits = (u: string) => Number(u.toLowerCase().includes(stem));
+        const links = (
+          s.link
+            ? shuffled([...new Set([...page.html.matchAll(new RegExp(s.link, 'g'))].map((m) => (s.base ?? '') + m[1]))])
+            : shuffled(rankLinks(genericLinks(page.html, page.url)).slice(0, 6))
+        ).sort((a, b) => fits(b) - fits(a));
+        const found = await Promise.all(links.slice(0, 3).map((u) => importOnDevice(u).catch(() => null)));
+        return found.filter((r): r is RecipeDraft => !!r).slice(0, 2);
+      } catch {
+        return [];
+      }
+    }),
+  );
+  return lists.flat().map((r) => (country && !r.tags.includes(country.tag) ? { ...r, tags: [country.tag, ...r.tags].slice(0, 8) } : r));
+}
+
 export async function importRecipeFromUrl(url: string): Promise<RecipeDraft> {
   const { data, error } = await supabase.functions.invoke('import-recipe', { body: { url } });
   if (error) {
+    // Seite sperrt den Server? Dann direkt vom Handy versuchen.
+    if (onDevice) {
+      const local = await importOnDevice(url).catch(() => null);
+      if (local) return local;
+    }
     const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
     throw new Error(body?.error ? t(body.error) : t('Import fehlgeschlagen. Ist die Seite erreichbar?'));
   }
@@ -77,6 +150,7 @@ export async function discoverRecipes(
   opts: { query?: string; country?: string | null; region?: SearchRegion } = {},
 ): Promise<{ query: string; recipes: RecipeDraft[] }> {
   const sites = await listSites(familyId).catch(() => []);
+  const device = discoverOnDevice(opts).catch(() => [] as RecipeDraft[]);
   const { data, error } = await supabase.functions.invoke('import-recipe', {
     body: {
       discover: true,
@@ -87,8 +161,20 @@ export async function discoverRecipes(
       count: 8,
     },
   });
-  if (error) throw new Error(t('Keine Ideen gefunden. Bitte später nochmal versuchen.'));
-  return data;
+  const extra = await device;
+  if (error && !extra.length) throw new Error(t('Keine Ideen gefunden. Bitte später nochmal versuchen.'));
+  // Treffer vom Handy zwischen die Server-Treffer mischen, doppelte Titel weglassen
+  const server: RecipeDraft[] = error ? [] : data.recipes;
+  const seen = new Set(server.map((r) => r.title.toLowerCase()));
+  const merged = [...server];
+  let at = 1;
+  for (const r of extra) {
+    if (seen.has(r.title.toLowerCase())) continue;
+    seen.add(r.title.toLowerCase());
+    merged.splice(Math.min(at, merged.length), 0, r);
+    at += 2;
+  }
+  return { query: error ? (opts.query ?? '') : data.query, recipes: merged.slice(0, 12) };
 }
 
 export async function listSites(familyId: string) {
@@ -133,7 +219,7 @@ export async function rememberSite(familyId: string, url: string | null | undefi
   if (!url) return;
   try {
     const host = new URL(url).hostname.replace(/^www\./, '');
-    if (KNOWN_HOSTS.includes(host)) return;
+    if (KNOWN_HOSTS.includes(host) || DEVICE_SOURCES.some((s) => s.name === host)) return;
     const sites = await listSites(familyId);
     if (sites.some((s) => new URL(s.base_url).hostname.replace(/^www\./, '') === host)) return;
     await addSite(familyId, url);
