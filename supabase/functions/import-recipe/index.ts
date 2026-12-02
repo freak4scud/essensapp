@@ -322,6 +322,43 @@ const SOURCES: Source[] = [
 /** Eigene Webseite der Familie: Suche als Vorlage mit {q}, sonst Startseite. */
 type Site = { name: string; base: string; search?: string | null; lang?: string | null };
 
+type CountrySite = Site & { words?: string[] };
+
+/** Einheimische Kochseiten je Land (Schlüssel aus countries.ts). Werden nur bei der Länder-Suche mit durchsucht.
+ *  Nur Seiten, die Abrufe vom Server zulassen und schema.org-Rezepte (JSON-LD) haben. */
+const wp = (host: string, lang: string, words?: string[]): CountrySite => ({
+  name: host.replace(/^www\./, ''),
+  base: `https://${host}`,
+  search: `https://${host}/?s={q}`,
+  lang,
+  words,
+});
+const NATIVE_WORDS: Record<string, string[]> = {
+  en: ['chicken', 'soup', 'beef', 'pork', 'rice', 'noodle', 'vegetable', 'salad', 'fish'],
+  es: ['pollo', 'sopa', 'tacos', 'arroz', 'frijoles', 'res', 'cerdo', 'ensalada'],
+};
+const COUNTRY_SITES: Record<string, CountrySite[]> = {
+  mx: [wp('www.mexicoinmykitchen.com', 'en'), wp('www.cocinafacil.com.mx', 'es'), wp('www.mylatinatable.com', 'es')],
+  gr: [wp('realgreekrecipes.com', 'en')],
+  hu: [
+    {
+      name: 'nosalty.hu',
+      base: 'https://www.nosalty.hu',
+      search: 'https://www.nosalty.hu/kereses/recept?q={q}',
+      lang: 'hu',
+      words: ['csirke', 'gulyás', 'pörkölt', 'paprikás', 'főzelék', 'leves', 'rakott'],
+    },
+  ],
+  in: [wp('www.indianhealthyrecipes.com', 'en')],
+  th: [wp('rachelcooksthai.com', 'en')],
+  cn: [wp('www.chinasichuanfood.com', 'en')],
+  jp: [wp('www.justonecookbook.com', 'en'), wp('japanesecooking101.com', 'en')],
+  kr: [wp('www.koreanbapsang.com', 'en')],
+  vn: [wp('www.hungryhuy.com', 'en'), wp('vickypham.com', 'en')],
+  ma: [wp('tasteofmaroc.com', 'en')],
+  lb: [wp('www.simplyleb.com', 'en'), wp('mamaslebanesekitchen.com', 'en')],
+};
+
 const IDEAS: Record<SiteLang, string[]> = {
   de: [
     'ofengemüse',
@@ -460,6 +497,10 @@ async function discover(opts: { query?: string; country?: string; region?: strin
     (s) => region === 'alle' || (region === 'de' ? s.lang === 'de' : region === 'int' ? s.lang !== 'de' : false),
   );
   const sites = region === 'alle' || region === 'eigene' ? (opts.sites ?? []).slice(0, 8) : [];
+  // Bei der Länder-Suche zusätzlich einheimische Seiten dieses Landes
+  const native = country && region !== 'eigene' && region !== 'de' ? (COUNTRY_SITES[country.key] ?? []) : [];
+  const host = (u: string) => new URL(u).hostname.replace(/^www\./, '');
+  const nativeHosts = new Set(native.map((n) => host(n.base)));
   const free = opts.query?.trim() || null;
   const label = country ? `${country.flag} ${country.label}` : (free ?? '');
 
@@ -471,7 +512,7 @@ async function discover(opts: { query?: string; country?: string; region?: strin
   };
 
   const links: { url: string; per: number }[] = [];
-  const perSource = Math.max(2, Math.ceil((opts.count + 8) / Math.max(1, sources.length + sites.length)));
+  const perSource = Math.max(2, Math.ceil((opts.count + 8) / Math.max(1, sources.length + sites.length + native.length)));
   await Promise.all([
     ...sources.map(async (s) => {
       try {
@@ -480,6 +521,16 @@ async function discover(opts: { query?: string; country?: string; region?: strin
         for (const u of shuffle(found).slice(0, perSource)) links.push({ url: u, per: perSource });
       } catch {
         // Quelle nicht erreichbar -> überspringen
+      }
+    }),
+    // Einheimische Seiten: ohne eigenen Suchbegriff ein typisches Wort statt des Ländernamens
+    ...native.map(async (site) => {
+      try {
+        const q = free ?? shuffle(site.words ?? NATIVE_WORDS[site.lang ?? 'en'] ?? NATIVE_WORDS.en)[0];
+        const found = await siteLinks(site, q);
+        for (const u of shuffle(found).slice(0, perSource + 1)) links.push({ url: u, per: perSource });
+      } catch {
+        // Seite nicht erreichbar
       }
     }),
     ...sites.map(async (site) => {
@@ -500,7 +551,10 @@ async function discover(opts: { query?: string; country?: string; region?: strin
     byHost.set(h, [...(byHost.get(h) ?? []), l.url]);
   }
   const picked: string[] = [];
-  const lists = shuffle([...byHost.values()]);
+  // einheimische Seiten zuerst, damit sie bei vielen Quellen nicht herausfallen
+  const lists = shuffle([...byHost.entries()])
+    .sort(([a], [b]) => Number(nativeHosts.has(b.replace(/^www\./, ''))) - Number(nativeHosts.has(a.replace(/^www\./, ''))))
+    .map(([, v]) => v);
   for (let i = 0; picked.length < opts.count + 8 && lists.some((x) => x.length > i); i++)
     for (const x of lists) if (x[i]) picked.push(x[i]);
 
@@ -520,7 +574,13 @@ async function discover(opts: { query?: string; country?: string; region?: strin
         )
       : []),
   ];
-  const ranked = recipes.map((r) => ({ r, score: relevance(r, keys) })).sort((a, b) => b.score - a.score);
+  // Rezepte von einheimischen Seiten passen immer zum Land
+  const score = (r: Recipe) => {
+    const base = relevance(r, keys);
+    const isNative = nativeHosts.has(host(r.source_url));
+    return isNative && (!free || base > 0) ? Math.max(base, 3) : base;
+  };
+  const ranked = recipes.map((r) => ({ r, score: score(r) })).sort((a, b) => b.score - a.score);
   const good = ranked.filter((x) => x.score > 0);
   const chosen = (good.length >= Math.min(4, opts.count) ? good : ranked).slice(0, opts.count).map((x) => x.r);
   for (const r of chosen) if (country && !r.tags.includes(country.tag)) r.tags = [country.tag, ...r.tags].slice(0, 8);
