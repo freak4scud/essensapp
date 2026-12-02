@@ -521,3 +521,200 @@ export function isoDurationToMinutes(d?: string | null): number | null {
   const mins = (parseInt(m[1] || '0') * 24 + parseInt(m[2] || '0')) * 60 + parseInt(m[3] || '0');
   return mins || null;
 }
+
+// ---------------------------------------------------------------- Rezepte aus Webseiten lesen
+// Gemeinsam für die Edge Function und die App (Abruf direkt vom Handy).
+
+export type ParsedRecipe = {
+  title: string;
+  description: string | null;
+  image_url: string | null;
+  source_url: string;
+  source_name: string;
+  servings: number;
+  total_minutes: number | null;
+  category: string;
+  tags: string[];
+  ingredients: ReturnType<typeof parseIngredient>[];
+  steps: string[];
+  nutrition: Record<string, number> | null;
+};
+
+
+export function decodeEntities(s: string) {
+  return s
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n)))
+    .replace(/<[^>]+>/g, '')
+    .trim();
+}
+
+export function asArray<T>(v: T | T[] | undefined | null): T[] {
+  if (v == null) return [];
+  return Array.isArray(v) ? v : [v];
+}
+
+function findRecipeNode(node: unknown): Record<string, unknown> | null {
+  if (!node || typeof node !== 'object') return null;
+  if (Array.isArray(node)) {
+    for (const n of node) {
+      const r = findRecipeNode(n);
+      if (r) return r;
+    }
+    return null;
+  }
+  const obj = node as Record<string, unknown>;
+  const type = asArray(obj['@type'] as string | string[]).map(String);
+  if (type.some((t) => t.toLowerCase() === 'recipe')) return obj;
+  if (obj['@graph']) return findRecipeNode(obj['@graph']);
+  if (obj['mainEntity']) return findRecipeNode(obj['mainEntity']);
+  return null;
+}
+
+function extractSteps(instr: unknown): string[] {
+  const out: string[] = [];
+  const walk = (v: unknown) => {
+    if (!v) return;
+    if (typeof v === 'string') {
+      v.split(/\n+/)
+        .map((s) => decodeEntities(s))
+        .filter(Boolean)
+        .forEach((s) => out.push(s));
+    } else if (Array.isArray(v)) v.forEach(walk);
+    else if (typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      if (o.itemListElement) walk(o.itemListElement);
+      else if (o.text) walk(o.text);
+      else if (o.name) walk(o.name);
+    }
+  };
+  walk(instr);
+  return out;
+}
+
+function num(v: unknown): number | null {
+  if (v == null) return null;
+  const m = String(v)
+    .replace(',', '.')
+    .match(/[\d.]+/);
+  return m ? Math.round(parseFloat(m[0])) : null;
+}
+
+export function parseRecipeHtml(html: string, url: string): ParsedRecipe | null {
+  const ogImage = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)?.[1] ?? null;
+  const blocks = [...html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  let node: Record<string, unknown> | null = null;
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const b of blocks) {
+    try {
+      const raw = b[1].trim();
+      // manche Seiten haben Zeilenumbrüche in Texten -> Steuerzeichen ersetzen und nochmal versuchen
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        parsed = JSON.parse(raw.replace(/[\u0000-\u001F]+/g, ' '));
+      }
+      for (const g of asArray((parsed['@graph'] ?? parsed) as unknown[])) {
+        if (g && typeof g === 'object' && (g as Record<string, unknown>)['@id'])
+          byId.set(String((g as Record<string, unknown>)['@id']), g as Record<string, unknown>);
+      }
+      node = findRecipeNode(parsed);
+    } catch {
+      // manche Seiten haben fehlerhaftes JSON -> nächsten Block versuchen
+    }
+    if (node) break;
+  }
+  if (!node) return null;
+
+  const host = new URL(url).hostname.replace(/^www\./, '');
+  let title = decodeEntities(String(node.name ?? 'Rezept'));
+  // Chefkoch hängt den Autor an den Titel ("... von maxmuster")
+  if (host === 'chefkoch.de') title = title.replace(/\s+von\s+\S+$/, '');
+  const rawIngredients = asArray(node.recipeIngredient as string[] | string).map((s) => decodeEntities(String(s)));
+  const ingredients = rawIngredients.filter(Boolean).map(parseIngredient);
+  let imageRaw = asArray(node.image as unknown)[0] as unknown;
+  if (imageRaw && typeof imageRaw === 'object') {
+    const o = imageRaw as Record<string, unknown>;
+    const ref = o['@id'] ? byId.get(String(o['@id'])) : undefined;
+    imageRaw = o.url ?? o.contentUrl ?? ref?.url ?? ref?.contentUrl ?? null;
+  }
+  const image = typeof imageRaw === 'string' && imageRaw ? imageRaw : ogImage;
+  const yieldVal = asArray(node.recipeYield as unknown)[0];
+  const n = (node.nutrition ?? null) as Record<string, unknown> | null;
+  const nutrition = n
+    ? (Object.fromEntries(
+        Object.entries({
+          calories: num(n.calories),
+          protein: num(n.proteinContent),
+          fat: num(n.fatContent),
+          carbs: num(n.carbohydrateContent),
+        }).filter(([, v]) => v != null),
+      ) as Record<string, number>)
+    : null;
+  const keywords = typeof node.keywords === 'string' ? node.keywords.split(',') : asArray(node.keywords as string[]);
+  const tags = [...keywords, ...asArray(node.recipeCategory as string[]), ...asArray(node.recipeCuisine as string[])]
+    .map((k) => decodeEntities(String(k)).toLowerCase())
+    .filter((k) => k && k.length < 30)
+    .slice(0, 8);
+
+  return {
+    title,
+    description: node.description
+      ? decodeEntities(String(node.description))
+          .split(/\s*(?:Über \d+ Bewertungen|►)/)[0]
+          .slice(0, 500) || null
+      : null,
+    image_url: image || null,
+    source_url: url,
+    source_name: host,
+    servings: num(yieldVal) || 4,
+    total_minutes: isoDurationToMinutes((node.totalTime ?? node.cookTime ?? node.prepTime) as string | undefined),
+    category: guessCategory(title, rawIngredients),
+    tags: [...new Set(tags)],
+    ingredients,
+    steps: extractSteps(node.recipeInstructions),
+    nutrition: nutrition && Object.keys(nutrition).length ? nutrition : null,
+  };
+}
+
+const SKIP =
+  /\/(tag|tags|category|categorie|categoria|kategorie|rubrik|author|autor|page|seite|wp-|feed|search|suche|recherche|buscar|login|account|konto|impressum|privacy|datenschutz|kontakt|contact|about|ueber|newsletter|shop|cart|warenkorb)(\/|$|-)/i;
+
+/** Mögliche Rezept-Links einer beliebigen Seite (gleiche Domain, sprechende Adresse). */
+export function genericLinks(html: string, pageUrl: string) {
+  const page = new URL(pageUrl);
+  const host = page.hostname.replace(/^www\./, '');
+  const out = new Set<string>();
+  for (const m of html.matchAll(/href="([^"#]+)"/g)) {
+    try {
+      const u = new URL(m[1].replace(/&amp;/g, '&'), page);
+      if (u.hostname.replace(/^www\./, '') !== host) continue;
+      const path = u.pathname;
+      if (path === '/' || SKIP.test(path) || /\.(jpe?g|png|gif|webp|svg|css|js|pdf|xml)$/i.test(path)) continue;
+      const slug = path.split('/').filter(Boolean).pop() ?? '';
+      if (u.search && !/rezept|recipe|recette|receta|ricetta/i.test(path)) continue;
+      const looksLikeRecipe = /rezept|recipe|recette|receta|ricett/i.test(path) || (slug.match(/-/g) ?? []).length >= 2;
+      if (!looksLikeRecipe) continue;
+      out.add(u.origin + path + u.search);
+    } catch {
+      // ungültiger Link
+    }
+  }
+  out.delete(pageUrl);
+  return [...out];
+}
+
+/** Links mit vielen Bindestrichen (sprechende Rezept-Adressen) zuerst. */
+export function rankLinks(links: string[]) {
+  const score = (u: string) => {
+    const slug = new URL(u).pathname.split('/').filter(Boolean).pop() ?? '';
+    return (slug.match(/-/g) ?? []).length - (/recipes\/?$|rezepte\/?$|books?|collection/i.test(u) ? 5 : 0);
+  };
+  return [...links].sort((a, b) => score(b) - score(a));
+}
