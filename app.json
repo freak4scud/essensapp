@@ -2,7 +2,7 @@
   "expo": {
     "name": "Essensplan",
     "slug": "essensapp",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "essensapp",
@@ -21,7 +21,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.freak4scud.essensapp",
-      "versionCode": 3
+      "versionCode": 4
     },
     "web": {
       "output": "single",
