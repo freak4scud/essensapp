@@ -115,7 +115,6 @@ const KNOWN_HOSTS = [
   'eatsmarter.de',
   'lecker.de',
   'kuechengoetter.de',
-  'allrecipes.com',
   'bbcgoodfood.com',
   'bbc.co.uk',
   'recipetineats.com',

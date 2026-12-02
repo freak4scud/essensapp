@@ -230,14 +230,6 @@ const SOURCES: Source[] = [
     base: 'https://cookpad.com',
   },
   {
-    name: 'allrecipes.com',
-    lang: 'en',
-    flag: '🇺🇸',
-    search: (q) => `https://www.allrecipes.com/search?q=${encodeURIComponent(q)}`,
-    link: /href="(?:https:\/\/www\.allrecipes\.com)?(\/recipe\/\d+\/[a-z0-9-]+\/)"/g,
-    base: 'https://www.allrecipes.com',
-  },
-  {
     name: 'bbcgoodfood.com',
     lang: 'en',
     flag: '🇬🇧',
