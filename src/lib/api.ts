@@ -114,6 +114,8 @@ const KNOWN_HOSTS = [
   'chefkoch.de',
   'eatsmarter.de',
   'lecker.de',
+  'kuechengoetter.de',
+  'allrecipes.com',
   'bbcgoodfood.com',
   'bbc.co.uk',
   'recipetineats.com',
