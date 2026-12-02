@@ -214,6 +214,22 @@ const SOURCES: Source[] = [
     base: '',
   },
   {
+    name: 'kuechengoetter.de',
+    lang: 'de',
+    flag: '🇩🇪',
+    search: (q) => `https://www.kuechengoetter.de/suche?q=${encodeURIComponent(q)}`,
+    link: /href="(?:https:\/\/www\.kuechengoetter\.de)?(\/rezepte\/[a-z0-9-]+-\d+)"/g,
+    base: 'https://www.kuechengoetter.de',
+  },
+  {
+    name: 'cookpad.com/de',
+    lang: 'de',
+    flag: '🇩🇪',
+    search: (q) => `https://cookpad.com/de/suchen/${encodeURIComponent(q)}`,
+    link: /href="(\/de\/rezepte\/\d+)"/g,
+    base: 'https://cookpad.com',
+  },
+  {
     name: 'bbcgoodfood.com',
     lang: 'en',
     flag: '🇬🇧',
@@ -262,6 +278,14 @@ const SOURCES: Source[] = [
     base: 'https://www.cuisineaz.com',
   },
   {
+    name: 'cookpad.com/fr',
+    lang: 'fr',
+    flag: '🇫🇷',
+    search: (q) => `https://cookpad.com/fr/recherche/${encodeURIComponent(q)}`,
+    link: /href="(\/fr\/recettes\/\d+)"/g,
+    base: 'https://cookpad.com',
+  },
+  {
     name: 'recetasgratis.net',
     lang: 'es',
     flag: '🇪🇸',
@@ -284,6 +308,14 @@ const SOURCES: Source[] = [
     search: (q) => `https://www.giallozafferano.it/ricerca-ricette/${encodeURIComponent(q)}/`,
     link: /href="(https:\/\/ricette\.giallozafferano\.it\/[A-Za-z0-9-]+\.html)"/g,
     base: '',
+  },
+  {
+    name: 'cookpad.com/it',
+    lang: 'it',
+    flag: '🇮🇹',
+    search: (q) => `https://cookpad.com/it/cerca/${encodeURIComponent(q)}`,
+    link: /href="(\/it\/ricette\/\d+)"/g,
+    base: 'https://cookpad.com',
   },
 ];
 
