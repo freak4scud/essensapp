@@ -6,11 +6,13 @@ import { useEffect } from 'react';
 import { C } from '@/components/ui';
 import { SessionProvider, useSession } from '@/lib/session';
 import { I18nProvider, t } from '@/lib/i18n';
+import { useNutzung } from '@/lib/nutzung';
 
 SplashScreen.preventAutoHideAsync();
 
 function RootStack() {
   const { ready, session, family } = useSession();
+  useNutzung();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
