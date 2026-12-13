@@ -213,6 +213,11 @@ const ANIMAL = [
   'gelatine',
 ];
 
+// Türkisch
+FISH.push('balık', 'levrek', 'somon', 'hamsi', 'tilapia');
+POULTRY.push('tavuk', 'hindi');
+MEAT.push('kıyma', 'dana eti', 'kuzu', 'sucuk', 'pastırma', 'köfte');
+ANIMAL.push('süt', 'peynir', 'yoğurt', 'yumurta', 'tereyağ', 'krema');
 // Begriffe aus englischen, französischen, spanischen und italienischen Rezepten
 FISH.push(
   'salmon',
@@ -541,6 +546,12 @@ export type ParsedRecipe = {
 };
 
 
+const NAMED: Record<string, string> = {
+  auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß', eacute: 'é', egrave: 'è',
+  agrave: 'à', aacute: 'á', iacute: 'í', oacute: 'ó', uacute: 'ú', ntilde: 'ñ', ccedil: 'ç', ograve: 'ò',
+  ugrave: 'ù', igrave: 'ì', ecirc: 'ê', deg: '°', frac12: '½', frac14: '¼', frac34: '¾', ndash: '–', hellip: '…',
+};
+
 export function decodeEntities(s: string) {
   return s
     .replace(/&amp;/g, '&')
@@ -550,6 +561,8 @@ export function decodeEntities(s: string) {
     .replace(/&gt;/g, '>')
     .replace(/&nbsp;/g, ' ')
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&([a-zA-Z]+);/g, (m, n) => NAMED[n] ?? m)
     .replace(/<[^>]+>/g, '')
     .trim();
 }
@@ -605,6 +618,53 @@ function num(v: unknown): number | null {
   return m ? Math.round(parseFloat(m[0])) : null;
 }
 
+/** Rezept aus schema.org-Microdata (itemprop) für Seiten ohne JSON-LD, z. B. ichkoche.at, kochrezepte.at */
+function microdataRecipe(html: string): Record<string, unknown> | null {
+  if (!/itemtype=["']https?:\/\/schema\.org\/Recipe["']/i.test(html)) return null;
+  const clean = (t: string) => decodeEntities(t.replace(/<br\s*\/?>/gi, ' ')).replace(/\s+/g, ' ').trim();
+  const tags = (prop: string) => [...html.matchAll(new RegExp(`<(\\w+)([^>]*?itemprop=["']${prop}["'][^>]*)>`, 'gi'))];
+  const valueOf = (m: RegExpMatchArray) => {
+    const attr = m[2].match(/\b(?:content|src)=["']([^"']*)["']/i)?.[1];
+    if (attr != null) return attr;
+    const rest = html.slice((m.index ?? 0) + m[0].length);
+    const end = rest.search(new RegExp(`</${m[1]}>`, 'i'));
+    return rest.slice(0, end < 0 ? 2000 : Math.min(end, 5000));
+  };
+  const recipeIngredient = tags('recipeIngredient').map((m) => clean(valueOf(m))).filter(Boolean);
+  if (!recipeIngredient.length) return null;
+  const recipeInstructions: string[] = [];
+  for (const m of tags('recipeInstructions')) {
+    if (m[1].toLowerCase() === 'li') {
+      recipeInstructions.push(clean(valueOf(m)));
+      continue;
+    }
+    // Container (div): Listenpunkte oder Absätze einsammeln
+    const rest = html.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + 20000);
+    const list = rest.match(/^\s*<(?:ol|ul)[^>]*>([\s\S]*?)<\/(?:ol|ul)>/i);
+    const part = list ? list[1] : rest.slice(0, Math.max(0, rest.search(/<\/div>/i)));
+    part
+      .split(/<\/li>|<\/p>|<br\s*\/?>/i)
+      .map(clean)
+      .filter(Boolean)
+      .forEach((s) => recipeInstructions.push(s));
+  }
+  const first = (prop: string) => {
+    const m = tags(prop)[0];
+    return m ? clean(valueOf(m)) : undefined;
+  };
+  const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  const og = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)?.[1];
+  return {
+    name: (h1 && clean(h1)) || (og && clean(og)) || 'Rezept',
+    recipeIngredient,
+    recipeInstructions,
+    image: tags('image')[0]?.[2].match(/\b(?:content|src)=["']([^"']+)["']/i)?.[1],
+    recipeYield: first('recipeYield'),
+    description: first('description'),
+    totalTime: tags('totalTime')[0]?.[2].match(/\b(?:content|datetime)=["']([^"']+)["']/i)?.[1],
+  };
+}
+
 export function parseRecipeHtml(html: string, url: string): ParsedRecipe | null {
   const ogImage = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)?.[1] ?? null;
   const blocks = [...html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
@@ -630,6 +690,7 @@ export function parseRecipeHtml(html: string, url: string): ParsedRecipe | null 
     }
     if (node) break;
   }
+  if (!node) node = microdataRecipe(html);
   if (!node) return null;
 
   const host = new URL(url).hostname.replace(/^www\./, '');
@@ -698,8 +759,8 @@ export function genericLinks(html: string, pageUrl: string) {
       const path = u.pathname;
       if (path === '/' || SKIP.test(path) || /\.(jpe?g|png|gif|webp|svg|css|js|pdf|xml)$/i.test(path)) continue;
       const slug = path.split('/').filter(Boolean).pop() ?? '';
-      if (u.search && !/rezept|recipe|recette|receta|ricetta/i.test(path)) continue;
-      const looksLikeRecipe = /rezept|recipe|recette|receta|ricett/i.test(path) || (slug.match(/-/g) ?? []).length >= 2;
+      if (u.search && !/rezept|recipe|recette|receta|ricetta|tarif/i.test(path)) continue;
+      const looksLikeRecipe = /rezept|recipe|recette|receta|ricett|tarif/i.test(path) || (slug.match(/-/g) ?? []).length >= 2;
       if (!looksLikeRecipe) continue;
       out.add(u.origin + path + u.search);
     } catch {
