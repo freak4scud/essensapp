@@ -174,7 +174,7 @@ const SOURCES: Source[] = [
 /** Eigene Webseite der Familie: Suche als Vorlage mit {q}, sonst Startseite. */
 type Site = { name: string; base: string; search?: string | null; lang?: string | null };
 
-type CountrySite = Site & { words?: string[] };
+type CountrySite = Site & { words?: string[]; /** nur Links, die hierzu passen (regulärer Ausdruck) */ only?: string };
 
 /** Einheimische Kochseiten je Land (Schlüssel aus countries.ts). Werden nur bei der Länder-Suche mit durchsucht.
  *  Nur Seiten, die Abrufe vom Server zulassen und schema.org-Rezepte (JSON-LD) haben. */
@@ -188,6 +188,8 @@ const wp = (host: string, lang: string, words?: string[]): CountrySite => ({
 const NATIVE_WORDS: Record<string, string[]> = {
   en: ['chicken', 'soup', 'beef', 'pork', 'rice', 'noodle', 'vegetable', 'salad', 'fish'],
   es: ['pollo', 'sopa', 'tacos', 'arroz', 'frijoles', 'res', 'cerdo', 'ensalada'],
+  it: ['pollo', 'pasta', 'zuppa', 'risotto', 'polpette', 'verdure', 'manzo', 'pesce'],
+  de: ['gulasch', 'schnitzel', 'knödel', 'suppe', 'braten', 'nudeln', 'gemüse', 'erdäpfel'],
 };
 const COUNTRY_SITES: Record<string, CountrySite[]> = {
   mx: [wp('www.mexicoinmykitchen.com', 'en'), wp('www.cocinafacil.com.mx', 'es'), wp('www.mylatinatable.com', 'es')],
@@ -209,6 +211,33 @@ const COUNTRY_SITES: Record<string, CountrySite[]> = {
   vn: [wp('www.hungryhuy.com', 'en'), wp('vickypham.com', 'en')],
   ma: [wp('tasteofmaroc.com', 'en')],
   lb: [wp('www.simplyleb.com', 'en'), wp('mamaslebanesekitchen.com', 'en')],
+  // Österreich: Rezepte nur als Microdata (itemprop), der Parser liest beides
+  at: [
+    { name: 'ichkoche.at', base: 'https://www.ichkoche.at', search: 'https://www.ichkoche.at/suche?q={q}', lang: 'de' },
+    { name: 'kochrezepte.at', base: 'https://www.kochrezepte.at', search: 'https://www.kochrezepte.at/suche?q={q}', lang: 'de' },
+  ],
+  // Türkei: yemek.com hat keine Suche ohne JavaScript, liefert aber eine Liste aktueller Rezepte
+  tr: [
+    {
+      name: 'yemek.com',
+      base: 'https://yemek.com',
+      search: 'https://yemek.com/?s={q}',
+      lang: 'tr',
+      words: ['tavuk', 'köfte', 'çorba', 'pilav', 'börek', 'makarna'],
+      only: '/tarif/[a-z0-9]+-[a-z0-9-]+/',
+    },
+  ],
+  us: [wp('natashaskitchen.com', 'en'), wp('www.spendwithpennies.com', 'en'), wp('damndelicious.net', 'en')],
+  es: [
+    { name: 'hogarmania.com', base: 'https://www.hogarmania.com', search: 'https://www.hogarmania.com/buscador/?q={q}', lang: 'es' },
+    wp('www.pequerecetas.com', 'es'),
+    wp('javirecetas.com', 'es'),
+  ],
+  it: [
+    { name: 'misya.info', base: 'https://www.misya.info', search: 'https://www.misya.info/search/{q}', lang: 'it' },
+    wp('www.cookist.it', 'it'),
+    wp('www.soniaperonaci.it', 'it'),
+  ],
 };
 
 const IDEAS: Record<SiteLang, string[]> = {
@@ -314,7 +343,11 @@ async function discover(opts: { query?: string; country?: string; region?: strin
   );
   const sites = region === 'alle' || region === 'eigene' ? (opts.sites ?? []).slice(0, 8) : [];
   // Bei der Länder-Suche zusätzlich einheimische Seiten dieses Landes
-  const native = country && region !== 'eigene' && region !== 'de' ? (COUNTRY_SITES[country.key] ?? []) : [];
+  // (bei „nur deutschsprachig“ nur deutschsprachige Länder-Seiten, z. B. Österreich)
+  const native =
+    country && region !== 'eigene'
+      ? (COUNTRY_SITES[country.key] ?? []).filter((n) => region !== 'de' || n.lang === 'de')
+      : [];
   const host = (u: string) => new URL(u).hostname.replace(/^www\./, '');
   const nativeHosts = new Set(native.map((n) => host(n.base)));
   const free = opts.query?.trim() || null;
@@ -343,7 +376,8 @@ async function discover(opts: { query?: string; country?: string; region?: strin
     ...native.map(async (site) => {
       try {
         const q = free ?? shuffle(site.words ?? NATIVE_WORDS[site.lang ?? 'en'] ?? NATIVE_WORDS.en)[0];
-        const found = await siteLinks(site, q);
+        // Rezept-Adressen (sprechende Namen) vor Menü- und Kategorie-Links
+        const found = rankLinks((await siteLinks(site, q)).filter((u) => !site.only || new RegExp(site.only).test(u))).slice(0, 12);
         for (const u of shuffle(found).slice(0, perSource + 1)) links.push({ url: u, per: perSource });
       } catch {
         // Seite nicht erreichbar
