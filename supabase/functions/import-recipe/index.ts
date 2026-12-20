@@ -190,10 +190,24 @@ const NATIVE_WORDS: Record<string, string[]> = {
   es: ['pollo', 'sopa', 'tacos', 'arroz', 'frijoles', 'res', 'cerdo', 'ensalada'],
   it: ['pollo', 'pasta', 'zuppa', 'risotto', 'polpette', 'verdure', 'manzo', 'pesce'],
   de: ['gulasch', 'schnitzel', 'knödel', 'suppe', 'braten', 'nudeln', 'gemüse', 'erdäpfel'],
+  fr: ['poulet', 'boeuf', 'gratin', 'soupe', 'quiche', 'tarte', 'poisson', 'légumes'],
 };
 const COUNTRY_SITES: Record<string, CountrySite[]> = {
   mx: [wp('www.mexicoinmykitchen.com', 'en'), wp('www.cocinafacil.com.mx', 'es'), wp('www.mylatinatable.com', 'es')],
-  gr: [wp('realgreekrecipes.com', 'en')],
+  gr: [
+    wp('realgreekrecipes.com', 'en'),
+    wp('www.mygreekdish.com', 'en'),
+    wp('www.dimitrasdishes.com', 'en'),
+    wp('www.argiro.gr', 'el', ['κοτόπουλο', 'μοσχάρι', 'φασολάδα', 'γεμιστά', 'πίτα', 'σούπα', 'μακαρόνια']),
+    {
+      name: 'akispetretzikis.com',
+      base: 'https://akispetretzikis.com',
+      search: 'https://akispetretzikis.com/search?q={q}',
+      lang: 'el',
+      words: ['κοτόπουλο', 'μοσχάρι', 'φασολάδα', 'γεμιστά', 'πίτα', 'σούπα', 'μακαρόνια'],
+      only: '/recipe/',
+    },
+  ],
   hu: [
     {
       name: 'nosalty.hu',
@@ -201,6 +215,17 @@ const COUNTRY_SITES: Record<string, CountrySite[]> = {
       search: 'https://www.nosalty.hu/kereses/recept?q={q}',
       lang: 'hu',
       words: ['csirke', 'gulyás', 'pörkölt', 'paprikás', 'főzelék', 'leves', 'rakott'],
+    },
+    wp('www.receptneked.hu', 'hu', ['csirke', 'gulyás', 'pörkölt', 'paprikás', 'főzelék', 'leves', 'rakott']),
+    { ...wp('streetkitchen.hu', 'hu', ['csirke', 'gulyás', 'pörkölt', 'paprikás', 'főzelék', 'leves', 'rakott']), only: '/receptek/' },
+    // Suche nur mit JavaScript, die Seite zeigt aber aktuelle Rezepte
+    {
+      name: 'mindmegette.hu',
+      base: 'https://www.mindmegette.hu',
+      search: 'https://www.mindmegette.hu/kereses/?search={q}',
+      lang: 'hu',
+      words: ['csirke', 'gulyás', 'pörkölt', 'paprikás', 'főzelék', 'leves', 'rakott'],
+      only: '/recept/',
     },
   ],
   in: [wp('www.indianhealthyrecipes.com', 'en')],
@@ -232,6 +257,19 @@ const COUNTRY_SITES: Record<string, CountrySite[]> = {
     { name: 'hogarmania.com', base: 'https://www.hogarmania.com', search: 'https://www.hogarmania.com/buscador/?q={q}', lang: 'es' },
     wp('www.pequerecetas.com', 'es'),
     wp('javirecetas.com', 'es'),
+  ],
+  fr: [wp('www.hervecuisine.com', 'fr')],
+  de: [
+    { name: 'gutekueche.de', base: 'https://www.gutekueche.de', search: 'https://www.gutekueche.de/suche?s={q}', lang: 'de' },
+    wp('emmikochteinfach.de', 'de'),
+    // Suche nur mit JavaScript: aktuelle Rezepte der Startseite der Suche
+    {
+      name: 'essen-und-trinken.de',
+      base: 'https://www.essen-und-trinken.de',
+      search: 'https://www.essen-und-trinken.de/suche?q={q}',
+      lang: 'de',
+      only: '/rezepte/[a-z0-9-]+-\\d+\\.html',
+    },
   ],
   it: [
     { name: 'misya.info', base: 'https://www.misya.info', search: 'https://www.misya.info/search/{q}', lang: 'it' },
@@ -344,10 +382,7 @@ async function discover(opts: { query?: string; country?: string; region?: strin
   const sites = region === 'alle' || region === 'eigene' ? (opts.sites ?? []).slice(0, 8) : [];
   // Bei der Länder-Suche zusätzlich einheimische Seiten dieses Landes
   // (bei „nur deutschsprachig“ nur deutschsprachige Länder-Seiten, z. B. Österreich)
-  const native =
-    country && region !== 'eigene'
-      ? (COUNTRY_SITES[country.key] ?? []).filter((n) => region !== 'de' || n.lang === 'de')
-      : [];
+  const native = country && region !== 'eigene' ? (COUNTRY_SITES[country.key] ?? []).filter((n) => region !== 'de' || n.lang === 'de') : [];
   const host = (u: string) => new URL(u).hostname.replace(/^www\./, '');
   const nativeHosts = new Set(native.map((n) => host(n.base)));
   const free = opts.query?.trim() || null;
