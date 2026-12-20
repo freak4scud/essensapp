@@ -584,6 +584,12 @@ const NAMED: Record<string, string> = {
   hellip: '…',
 };
 
+const NAMED: Record<string, string> = {
+  auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß', eacute: 'é', egrave: 'è',
+  agrave: 'à', aacute: 'á', iacute: 'í', oacute: 'ó', uacute: 'ú', ntilde: 'ñ', ccedil: 'ç', ograve: 'ò',
+  ugrave: 'ù', igrave: 'ì', ecirc: 'ê', deg: '°', frac12: '½', frac14: '¼', frac34: '¾', ndash: '–', hellip: '…',
+};
+
 export function decodeEntities(s: string) {
   return s
     .replace(/&amp;/g, '&')
