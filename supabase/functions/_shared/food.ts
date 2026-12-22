@@ -216,6 +216,16 @@ const ANIMAL = [
 // Türkisch
 FISH.push('balık', 'levrek', 'somon', 'hamsi', 'tilapia');
 POULTRY.push('tavuk', 'hindi');
+// Griechisch
+FISH.push('ψάρι', 'σολομ', 'γαρίδ', 'μπακαλιάρ', 'χταπόδ');
+POULTRY.push('κοτόπουλ');
+MEAT.push('μοσχάρ', 'κιμά', 'χοιριν', 'αρνί', 'λουκάνικ');
+ANIMAL.push('τυρί', 'φέτα', 'γάλα', 'αυγ', 'γιαούρτ', 'βούτυρ');
+// Ungarisch
+FISH.push('hal ', 'lazac', 'ponty');
+POULTRY.push('csirke', 'pulyka', 'kacsa');
+MEAT.push('sertés', 'marha', 'kolbász', 'szalonna', 'darált hús', 'sonka');
+ANIMAL.push('tejföl', 'tojás', 'sajt', 'vaj', 'tejszín', 'túró');
 MEAT.push('kıyma', 'dana eti', 'kuzu', 'sucuk', 'pastırma', 'köfte');
 ANIMAL.push('süt', 'peynir', 'yoğurt', 'yumurta', 'tereyağ', 'krema');
 // Begriffe aus englischen, französischen, spanischen und italienischen Rezepten
@@ -545,6 +555,34 @@ export type ParsedRecipe = {
   nutrition: Record<string, number> | null;
 };
 
+const NAMED: Record<string, string> = {
+  auml: 'ä',
+  ouml: 'ö',
+  uuml: 'ü',
+  Auml: 'Ä',
+  Ouml: 'Ö',
+  Uuml: 'Ü',
+  szlig: 'ß',
+  eacute: 'é',
+  egrave: 'è',
+  agrave: 'à',
+  aacute: 'á',
+  iacute: 'í',
+  oacute: 'ó',
+  uacute: 'ú',
+  ntilde: 'ñ',
+  ccedil: 'ç',
+  ograve: 'ò',
+  ugrave: 'ù',
+  igrave: 'ì',
+  ecirc: 'ê',
+  deg: '°',
+  frac12: '½',
+  frac14: '¼',
+  frac34: '¾',
+  ndash: '–',
+  hellip: '…',
+};
 
 const NAMED: Record<string, string> = {
   auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß', eacute: 'é', egrave: 'è',
@@ -621,7 +659,10 @@ function num(v: unknown): number | null {
 /** Rezept aus schema.org-Microdata (itemprop) für Seiten ohne JSON-LD, z. B. ichkoche.at, kochrezepte.at */
 function microdataRecipe(html: string): Record<string, unknown> | null {
   if (!/itemtype=["']https?:\/\/schema\.org\/Recipe["']/i.test(html)) return null;
-  const clean = (t: string) => decodeEntities(t.replace(/<br\s*\/?>/gi, ' ')).replace(/\s+/g, ' ').trim();
+  const clean = (t: string) =>
+    decodeEntities(t.replace(/<br\s*\/?>/gi, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
   const tags = (prop: string) => [...html.matchAll(new RegExp(`<(\\w+)([^>]*?itemprop=["']${prop}["'][^>]*)>`, 'gi'))];
   const valueOf = (m: RegExpMatchArray) => {
     const attr = m[2].match(/\b(?:content|src)=["']([^"']*)["']/i)?.[1];
@@ -630,7 +671,9 @@ function microdataRecipe(html: string): Record<string, unknown> | null {
     const end = rest.search(new RegExp(`</${m[1]}>`, 'i'));
     return rest.slice(0, end < 0 ? 2000 : Math.min(end, 5000));
   };
-  const recipeIngredient = tags('recipeIngredient').map((m) => clean(valueOf(m))).filter(Boolean);
+  const recipeIngredient = tags('recipeIngredient')
+    .map((m) => clean(valueOf(m)))
+    .filter(Boolean);
   if (!recipeIngredient.length) return null;
   const recipeInstructions: string[] = [];
   for (const m of tags('recipeInstructions')) {
@@ -759,8 +802,8 @@ export function genericLinks(html: string, pageUrl: string) {
       const path = u.pathname;
       if (path === '/' || SKIP.test(path) || /\.(jpe?g|png|gif|webp|svg|css|js|pdf|xml)$/i.test(path)) continue;
       const slug = path.split('/').filter(Boolean).pop() ?? '';
-      if (u.search && !/rezept|recipe|recette|receta|ricetta|tarif/i.test(path)) continue;
-      const looksLikeRecipe = /rezept|recipe|recette|receta|ricett|tarif/i.test(path) || (slug.match(/-/g) ?? []).length >= 2;
+      if (u.search && !/rezept|recipe|recette|receta|ricetta|tarif|recept/i.test(path)) continue;
+      const looksLikeRecipe = /rezept|recipe|recette|receta|ricett|tarif|recept/i.test(path) || (slug.match(/-/g) ?? []).length >= 2;
       if (!looksLikeRecipe) continue;
       out.add(u.origin + path + u.search);
     } catch {
