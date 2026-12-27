@@ -10,7 +10,8 @@ import { execSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const B = (process.env.SITE_BASE || '').replace(/\/$/, '');
-const APK = process.env.APK_URL || `${B}/downloads/essensplan.apk`;
+// ohne ${B}: der Unterpfad wird unten beim Umschreiben der Links ergänzt
+const APK = process.env.APK_URL || `/downloads/essensplan.apk`;
 const VERSION = (process.env.APK_VERSION || JSON.parse(readFileSync('app.json', 'utf8')).expo.version).replace(/^v/, '');
 execSync('npx expo export --platform web', { stdio: 'inherit', env: { ...process.env } });
 
