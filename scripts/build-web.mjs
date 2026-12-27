@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 
 const B = (process.env.SITE_BASE || '').replace(/\/$/, '');
 const APK = process.env.APK_URL || `${B}/downloads/essensplan.apk`;
+const VERSION = (process.env.APK_VERSION || JSON.parse(readFileSync('app.json', 'utf8')).expo.version).replace(/^v/, '');
 execSync('npx expo export --platform web', { stdio: 'inherit', env: { ...process.env } });
 
 const file = 'dist/index.html';
@@ -46,6 +47,7 @@ if (B) {
 rewrite('site/index.html', (t) =>
   t
     .replaceAll('href="/downloads/essensplan.apk"', `href="${APK}"`)
+    .replaceAll('__APK_VERSION__', VERSION)
     .replace(/(href|src|content)="\/(?!\/)/g, `$1="${B}/`),
 );
 // GitHub Pages: Unterseiten der App (z. B. /app/rezepte) über 404.html auffangen, _expo-Ordner nicht ignorieren

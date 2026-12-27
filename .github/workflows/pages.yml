@@ -25,11 +25,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Neueste APK aus dem Release holen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Die APK liegt dann direkt auf der Webseite (downloads/essensplan.apk).
+          # Ohne Release verlinkt die Seite weiter auf GitHub.
+          if gh release download --repo "$GITHUB_REPOSITORY" --pattern essensplan.apk --dir downloads --clobber; then
+            echo "APK_VERSION=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)" >> "$GITHUB_ENV"
+          else
+            echo "APK_URL=https://github.com/$GITHUB_REPOSITORY/releases/latest/download/essensplan.apk" >> "$GITHUB_ENV"
+          fi
       - name: Webseite bauen
         run: npm run build:web
         env:
           SITE_BASE: /${{ github.event.repository.name }}
-          APK_URL: https://github.com/${{ github.repository }}/releases/latest/download/essensplan.apk
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
