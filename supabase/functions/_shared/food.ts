@@ -226,6 +226,16 @@ FISH.push('hal ', 'lazac', 'ponty');
 POULTRY.push('csirke', 'pulyka', 'kacsa');
 MEAT.push('sertés', 'marha', 'kolbász', 'szalonna', 'darált hús', 'sonka');
 ANIMAL.push('tejföl', 'tojás', 'sajt', 'vaj', 'tejszín', 'túró');
+// Japanisch
+FISH.push('魚', '鮭', 'さけ', 'サーモン', 'えび', 'エビ', '海老', 'まぐろ', 'ツナ', 'たら', 'さば', 'いか', 'たこ', 'あさり', 'しらす');
+POULTRY.push('鶏', 'チキン', 'ささみ', '手羽');
+MEAT.push('豚', '牛', 'ひき肉', '挽き肉', 'ベーコン', 'ハム', 'ソーセージ', '肉');
+ANIMAL.push('卵', 'たまご', '牛乳', 'チーズ', 'バター', '生クリーム', 'ヨーグルト', 'はちみつ');
+// Thailändisch
+FISH.push('ปลา', 'กุ้ง', 'หมึก', 'ปู', 'หอย');
+POULTRY.push('ไก่', 'เป็ด');
+MEAT.push('หมู', 'เนื้อ', 'ไส้กรอก', 'เบคอน');
+ANIMAL.push('ไข่', 'นม', 'เนย', 'ชีส');
 MEAT.push('kıyma', 'dana eti', 'kuzu', 'sucuk', 'pastırma', 'köfte');
 ANIMAL.push('süt', 'peynir', 'yoğurt', 'yumurta', 'tereyağ', 'krema');
 // Begriffe aus englischen, französischen, spanischen und italienischen Rezepten
@@ -322,7 +332,8 @@ export function guessCategory(title: string, ingredients: string[]): Category {
   // Hinweise in Klammern ("oder Fisch nach Wahl") und Würzsaucen nicht mitzählen
   const text = (' ' + [title, ...ingredients].join(' ').toLowerCase() + ' ')
     .replace(/\([^)]*\)/g, ' ')
-    .replace(/fischsauce|fischsoße|austernsauce|sardellenpaste/g, ' ');
+    .replace(/fischsauce|fischsoße|austernsauce|sardellenpaste|น้ำปลา|น้ำมันหอย/g, ' ')
+    .replace(/牛乳/g, ' milk ');
   if (hasAny(text, FISH)) return 'fisch';
   if (hasAny(text, POULTRY)) return 'gefluegel';
   if (hasAny(text, MEAT)) return 'fleisch';

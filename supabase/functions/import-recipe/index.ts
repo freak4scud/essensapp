@@ -82,6 +82,14 @@ const SOURCES: Source[] = [
     base: 'https://cookpad.com',
   },
   {
+    name: 'delish.com',
+    lang: 'en',
+    flag: '🇺🇸',
+    search: (q) => `https://www.delish.com/search/?q=${encodeURIComponent(q)}`,
+    link: /href="(\/cooking\/recipe-ideas\/a\d+\/[a-z0-9-]+\/)"/g,
+    base: 'https://www.delish.com',
+  },
+  {
     name: 'bbcgoodfood.com',
     lang: 'en',
     flag: '🇬🇧',
@@ -192,6 +200,8 @@ const NATIVE_WORDS: Record<string, string[]> = {
   de: ['gulasch', 'schnitzel', 'knödel', 'suppe', 'braten', 'nudeln', 'gemüse', 'erdäpfel'],
   fr: ['poulet', 'boeuf', 'gratin', 'soupe', 'quiche', 'tarte', 'poisson', 'légumes'],
 };
+const JA_WORDS = ['鶏肉', '豚肉', '牛肉', 'カレー', '鮭', '豆腐', '卵', '味噌'];
+
 const COUNTRY_SITES: Record<string, CountrySite[]> = {
   mx: [wp('www.mexicoinmykitchen.com', 'en'), wp('www.cocinafacil.com.mx', 'es'), wp('www.mylatinatable.com', 'es')],
   gr: [
@@ -228,13 +238,38 @@ const COUNTRY_SITES: Record<string, CountrySite[]> = {
       only: '/recept/',
     },
   ],
-  in: [wp('www.indianhealthyrecipes.com', 'en')],
-  th: [wp('rachelcooksthai.com', 'en')],
+  in: [
+    wp('www.indianhealthyrecipes.com', 'en'),
+    wp('hebbarskitchen.com', 'en', ['paneer', 'dal', 'aloo', 'chana', 'biryani', 'paratha', 'sambar', 'palak']),
+    { name: 'archanaskitchen.com', base: 'https://www.archanaskitchen.com', search: 'https://www.archanaskitchen.com/search?q={q}', lang: 'en', only: '/recipe/[a-z0-9-]+$', words: ['paneer', 'dal', 'chicken curry', 'biryani', 'aloo', 'chana', 'pulao'] },
+  ],
+  th: [
+    wp('rachelcooksthai.com', 'en'),
+    // Cookpad Thailand: Rezepte von Thai-Köchen, Suchwörter auf Thai
+    { name: 'cookpad.com/th', base: 'https://cookpad.com', search: 'https://cookpad.com/th/search/{q}', lang: 'th', only: '/th/recipes/\\d+$', words: ['ไก่', 'หมู', 'กุ้ง', 'ผัด', 'แกง', 'ต้มยำ', 'ข้าวผัด', 'ส้มตำ'] },
+  ],
   cn: [wp('www.chinasichuanfood.com', 'en')],
-  jp: [wp('www.justonecookbook.com', 'en'), wp('japanesecooking101.com', 'en')],
+  jp: [
+    wp('www.justonecookbook.com', 'en'),
+    wp('japanesecooking101.com', 'en'),
+    { name: 'delishkitchen.tv', base: 'https://delishkitchen.tv', search: 'https://delishkitchen.tv/search?q={q}', lang: 'ja', only: '/recipes/\\d+$', words: JA_WORDS },
+    { name: 'kurashiru.com', base: 'https://www.kurashiru.com', search: 'https://www.kurashiru.com/search?query={q}', lang: 'ja', only: '/recipes/[0-9a-f-]{36}$', words: JA_WORDS },
+    { name: 'cookpad.com/jp', base: 'https://cookpad.com', search: 'https://cookpad.com/jp/search/{q}', lang: 'ja', only: '/jp/recipes/\\d+$', words: JA_WORDS },
+  ],
   kr: [wp('www.koreanbapsang.com', 'en')],
   vn: [wp('www.hungryhuy.com', 'en'), wp('vickypham.com', 'en')],
-  ma: [wp('tasteofmaroc.com', 'en')],
+  ma: [
+    wp('tasteofmaroc.com', 'en'),
+    // Bladi.net hat keine Suche im HTML: Suchwörter sind hier die Rubriken (Tajines, Couscous, Suppen …)
+    {
+      name: 'bladi.net',
+      base: 'https://www.bladi.net/recettes/',
+      search: 'https://www.bladi.net/recettes/{q}/',
+      lang: 'fr',
+      only: '/recettes/[a-z0-9-]+\\.html$',
+      words: ['tajines-marocains', 'couscous-marocains', 'soupes-marocaines', 'salades-marocaines', 'les-viandes', 'les-volailles', 'les-poissons'],
+    },
+  ],
   lb: [wp('www.simplyleb.com', 'en'), wp('mamaslebanesekitchen.com', 'en')],
   // Österreich: Rezepte nur als Microdata (itemprop), der Parser liest beides
   at: [
