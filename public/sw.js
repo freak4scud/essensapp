@@ -10,6 +10,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Update-Prüfung: immer frisch aus dem Netz
+  if (url.pathname.endsWith('/version.json')) return;
   // Seiten: erst Netz, sonst gespeicherte Startseite
   if (req.mode === 'navigate') {
     e.respondWith(
