@@ -134,6 +134,8 @@ Lokal bauen: `SITE_BASE=/essensapp npm run build:web` (ohne `SITE_BASE` für ein
 
 Die Android-App liegt als GitHub-Release (Datei `essensplan.apk`), die Webseite verlinkt immer auf `releases/latest/download/essensplan.apk`. Neue Version: in `app.json` `version` und `android.versionCode` erhöhen, committen, dann `git tag v1.x.0 && git push origin v1.x.0`. Der Workflow `.github/workflows/android.yml` baut die APK und legt das Release an (signiert mit `scripts/android/debug.keystore`, damit Updates über die installierte Version gehen).
 
+**Knopf „App aktualisieren“:** Der Bau der Webseite legt `version.json` ab (Version der APK auf der Seite und Kennung der Web-App). Die App vergleicht sie beim Start und bei jeder Rückkehr mit dem eigenen Stand (`src/lib/update.ts`) und zeigt den Knopf im Tab „Woche“ nur, wenn es etwas Neueres gibt. Android lädt dann die APK, die Web-App lädt sich neu. Wichtig: `version` in `app.json` muss zum Release-Tag passen.
+
 ### Als echte App installieren (ohne Expo Go)
 Mit EAS Build (kostenloses Expo-Konto):
 ```bash

@@ -5,6 +5,7 @@ import { Alert } from '@/lib/alert';
 
 import { ActionSheet, RecipePicker, type SheetOption } from '@/components/sheets';
 import { Button, C, CATEGORY_STYLE, Card, H2, Loading, Muted, RecipeThumb, Row, Screen } from '@/components/ui';
+import { UpdateCard } from '@/components/update';
 import { addRecipesToShopping, fetchRecipes, loadPlannerInput, useLiveQuery } from '@/lib/api';
 import { addDays, formatDayMonth, fromISODate, startOfWeek, toISODate, WEEKDAYS, weekDays, weekLabel } from '@/lib/dates';
 import { fitsMeal, MEAL_LABELS, MEAL_ORDER, MEAL_SHORT, suggestWeek, weekBalance, weekStats, type Meal } from '@/lib/planner';
@@ -272,6 +273,7 @@ export default function Woche() {
 
   return (
     <Screen>
+      <UpdateCard />
       <Row style={{ justifyContent: 'space-between' }}>
         <Button small variant="ghost" title={t('‹ Vorher')} onPress={() => setMonday(addDays(monday, -7))} />
         <Pressable onPress={() => setMonday(startOfWeek(new Date()))}>

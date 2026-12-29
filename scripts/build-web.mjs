@@ -7,6 +7,7 @@
 //   SITE_BASE  Unterpfad der Seite, z. B. /essensapp bei GitHub Pages (leer = Domain-Wurzel)
 //   APK_URL    Download-Adresse der Android-App (Standard: downloads/essensplan.apk auf der Seite)
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const B = (process.env.SITE_BASE || '').replace(/\/$/, '');
@@ -17,7 +18,12 @@ execSync('npx expo export --platform web', { stdio: 'inherit', env: { ...process
 
 const file = 'dist/index.html';
 let html = readFileSync(file, 'utf8');
+// Kennung dieses Baus: ändert sich nur, wenn sich eine der Skriptdateien (Hash im Namen) ändert
+const scripts = html.match(/_expo\/static\/js\/web\/[^"]+\.js/g);
+if (!scripts) throw new Error('Skriptdateien der Web-App in index.html nicht gefunden (nötig für version.json)');
+const BUILD = createHash('sha256').update(scripts.join('\n')).digest('hex').slice(0, 16);
 const head = `
+    <meta name="app-build" content="${BUILD}" />
     <link rel="manifest" href="${B}/app/manifest.webmanifest" />
     <meta name="theme-color" content="#557A9F" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -51,6 +57,10 @@ rewrite('site/index.html', (t) =>
     .replaceAll('__APK_VERSION__', VERSION)
     .replace(/(href|src|content)="\/(?!\/)/g, `$1="${B}/`),
 );
+// Für den Knopf „App aktualisieren“ (src/lib/update.ts): welche Version liegt auf der Seite?
+// android nur, wenn die APK des Releases wirklich mitgeliefert wird
+const android = process.env.APK_VERSION && existsSync('site/downloads/essensplan.apk') ? VERSION : null;
+writeFileSync('site/version.json', JSON.stringify({ android, web: BUILD }) + '\n');
 // GitHub Pages: Unterseiten der App (z. B. /app/rezepte) über 404.html auffangen, _expo-Ordner nicht ignorieren
 cpSync('site/app/index.html', 'site/404.html');
 writeFileSync('site/.nojekyll', '');
